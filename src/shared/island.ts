@@ -1,8 +1,11 @@
-export const PLACEMENTS = ["center", "left", "right", "top", "bottom"] as const;
-export type Placement = (typeof PLACEMENTS)[number];
-export const CHANNEL = { place: "window:place" } as const;
-export interface DesktopAPI {
-  placeWindow(placement: Placement): Promise<void>;
+import type { SearchAPI } from "./search";
+import type { HubAPI } from "./hub";
+export const EDGES = ["top", "right", "bottom", "left"] as const;
+import type { ProductivityAPI } from "./productivity";
+export type Edge = (typeof EDGES)[number];
+export interface IslandState {
+  edge: Edge;
+  expanded: boolean;
 }
 export interface Bounds {
   x: number;
@@ -10,47 +13,49 @@ export interface Bounds {
   width: number;
   height: number;
 }
-export function isPlacement(value: unknown): value is Placement {
-  return typeof value === "string" && PLACEMENTS.some((item) => item === value);
+export const CHANNEL = {
+  get: "island:get",
+  edge: "island:edge",
+  expand: "island:expand",
+  pointer: "island:pointer",
+  state: "island:state",
+  motion: "island:motion",
+} as const;
+export interface DesktopAPI extends ProductivityAPI, HubAPI, SearchAPI {
+  getState(): Promise<IslandState>;
+  setEdge(edge: Edge): Promise<void>;
+  setExpanded(expanded: boolean): Promise<void>;
+  setInteractive(interactive: boolean): void;
+  setMotionEnabled(enabled: boolean): void;
+  onState(callback: (state: IslandState) => void): () => void;
 }
-export function position(
-  area: Bounds,
-  placement: Placement = "center",
-): Bounds {
-  if (placement === "left" || placement === "right") {
-    const width = Math.floor(area.width / 2);
-    return {
-      x: area.x + (placement === "right" ? area.width - width : 0),
-      y: area.y,
-      width,
-      height: area.height,
-    };
-  }
-  if (placement === "top" || placement === "bottom") {
-    const height = Math.floor(area.height / 2);
-    return {
-      x: area.x,
-      y: area.y + (placement === "bottom" ? area.height - height : 0),
-      width: area.width,
-      height,
-    };
-  }
-  const width = Math.min(1120, area.width),
-    height = Math.min(760, area.height);
+export function isEdge(value: unknown): value is Edge {
+  return typeof value === "string" && EDGES.some((edge) => edge === value);
+}
+export function position(area: Bounds, state: IslandState): Bounds {
+  const vertical = state.edge === "left" || state.edge === "right";
+  const width = Math.min(
+    area.width,
+    state.expanded ? 650 : vertical ? 32 : 400,
+  );
+  const height = Math.min(
+    area.height,
+    state.expanded ? 460 : vertical ? 400 : 32,
+  );
   return {
-    x: area.x + Math.floor((area.width - width) / 2),
-    y: area.y + Math.floor((area.height - height) / 2),
+    x:
+      state.edge === "left"
+        ? area.x
+        : state.edge === "right"
+          ? area.x + area.width - width
+          : area.x + Math.round((area.width - width) / 2),
+    y:
+      state.edge === "top"
+        ? area.y
+        : state.edge === "bottom"
+          ? area.y + area.height - height
+          : area.y + Math.round((area.height - height) / 2),
     width,
     height,
-  };
-}
-export function fitBounds(bounds: Bounds, area: Bounds): Bounds {
-  const width = Math.min(bounds.width, area.width),
-    height = Math.min(bounds.height, area.height);
-  return {
-    width,
-    height,
-    x: Math.max(area.x, Math.min(bounds.x, area.x + area.width - width)),
-    y: Math.max(area.y, Math.min(bounds.y, area.y + area.height - height)),
   };
 }

@@ -1,10 +1,30 @@
-# Desktop Island — Janela de trabalho (0.2)
+# Win Dynamic Island
 
-Base desktop para Windows, com Electron, React, TypeScript estrito, Vite e Tailwind. Interface original em português. Timer, tarefas, notas e atalhos são apenas conteúdo demonstrativo; não executam ações nem salvam dados.
+Ilha compacta para Windows, ancorada à borda escolhida: horizontal em cima/embaixo e vertical à esquerda/direita. Ao abrir, o painel cresce para dentro da tela. A mudança de orientação gira a disposição da ilha compacta; não divide nem redimensiona a área de trabalho.
 
-## Executar
+Visual original: preto (#0A0A0A), branco suave (#F5F5F5) e lavanda (#B8A4FF), com superfícies escuras e trama neutra sutil em CSS. Não utiliza assets, personagens ou código do Kobi.
 
-Pré-requisitos: Windows 10/11 x64, Node.js 24 LTS e pnpm 12.21.0.
+## Instalação e execução
+
+Durante o desenvolvimento, execute somente o preview local (`pnpm dev`, com recarregamento mediante reinício, ou `pnpm build` + `pnpm preview`). O aplicativo será instalado quando chegar à v1; os passos de empacotamento são preparação para essa entrega.
+
+Windows 10/11 x64, Node.js 24 LTS, pnpm 12.21.0.
+
+Para abrir o preview nativo com um comando no PowerShell:
+
+```powershell
+.\start.ps1
+```
+
+O script prepara dependências ausentes, compila e abre o Electron em segundo plano, sem instalar MSIX. Requer Node.js 24 e permissão do PowerShell para executar scripts locais. Se já estiver aberto, não cria outra sessão. Para atualizar uma sessão iniciada pela versão atual:
+
+```powershell
+.\start.ps1 -Restart
+```
+
+O reinício solicita o encerramento normal e aguarda o salvamento das notas. Se isso falhar, não força a saída. Builds anteriores ao suporte a esse comando precisam ser encerrados uma vez pelo menu da bandeja. Logs ficam em `artifacts/preview-native*.log`.
+
+A aplicação permanece nativa: containers Windows não hospedam sua interface gráfica no desktop do usuário. Não há serviço de backend separado que precise de Compose.
 
 ```powershell
 npm install -g pnpm@12.21.0
@@ -12,7 +32,8 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Sem instalar pnpm globalmente, substitua `pnpm` por `npx --yes pnpm@12.21.0` nos comandos. O download inicial do Electron pode demorar. A instalação permite somente o script de preparação do Electron.
+Sem pnpm global: substitua `pnpm` por `npx --yes pnpm@12.21.0`.
+Se o binário do Electron não for preparado pela instalação, execute `node node_modules/electron/install.js` uma vez. Esse é o instalador oficial incluído no pacote Electron.
 
 ```powershell
 pnpm check
@@ -20,41 +41,38 @@ pnpm build
 pnpm preview
 ```
 
-`check` executa tipos, lint, testes e build. `build` gera `out/`; `preview` executa esse build sem servidor de desenvolvimento. O instalador é parte do Marco 5 e não foi implementado nesta entrega.
+`check` executa tipos, lint, testes e build. `preview` inicia o build local sem servidor Vite.
 
-## Usar
+O helper de integração com Windows requer .NET 10 e pode ser compilado com `packaging/build-native.ps1`. O script `packaging/build.ps1` prepara o MSIX com as ferramentas MakeAppx e SignTool do Windows SDK; não instala o pacote. A leitura de notificações exige identidade de pacote e permissão nativa do usuário. No preview sem identidade, esse recurso fica indisponível. Spotify depende de uma sessão ativa nos controles de mídia do Windows.
 
-- A aplicação abre como janela convencional, com barra de título, redimensionamento e presença na barra de tarefas.
-- Use a navegação lateral para alternar entre visão geral, prévias de ferramentas e Área de trabalho.
-- Em Área de trabalho, escolha Esquerda, Direita, Em cima, Embaixo ou Centralizar. Os quatro lados ocupam metade da área útil do monitor atual. A opção Centralizar restaura o tamanho padrão.
-- Também é possível arrastar a janela pela barra de título e usar os encaixes do Windows. Os botões internos ajustam a geometria; não criam grupos de Snap do sistema nem reservam área de trabalho.
-- Minimizar, maximizar e fechar usam os controles nativos. A janela permanece aberta ao perder foco; Escape não a recolhe.
-- Fechar encerra a aplicação. Para mantê-la na bandeja, use explicitamente Ocultar na bandeja no menu do tray. Clique no ícone para reabrir.
-- Uma segunda execução mostra a instância existente.
+## Interações
 
-Atalho global e inicialização automática pertencem ao Marco 4. Não há configurações ou ações falsas para esses recursos no Marco 1.
+- Clique na ilha para abrir; use o botão − ou Escape para recolher.
+- Em Ajustes, escolha Em cima, Direita, Embaixo ou Esquerda. A mesma escolha está no menu Orientação do tray.
+- A ilha fica encostada na borda da área útil do monitor principal, respeitando a barra de tarefas. O painel aberto mantém a borda ancorada.
+- Nas laterais, a marca se dispõe verticalmente; o relógio continua legível. O conteúdo expandido permanece na orientação normal de leitura.
+- Ao perder foco, recolhe. Hover realça a superfície. O tamanho da janela é animado em 280 ms, com desaceleração e conteúdo em fade. A preferência de movimento reduzido desativa as animações nativas e CSS.
+- O tray permite mostrar, ocultar e encerrar. Fechar a janela apenas oculta; Encerrar Island termina o processo.
+- Orientação, animações, notificações e durações do Pomodoro ficam salvas neste computador.
 
-## Organização e decisões
+Foco oferece timer e Pomodoro com pausa, retomada e intervalos. Tarefas permitem criar, editar, concluir e excluir. Notas têm salvamento automático e confirmação antes de excluir. Atalhos abrem Explorador, Calculadora, Bloco de Notas e navegador padrão. Também há abas de notificações, Spotify, textos copiados e bandeja de arquivos. IA e voz continuam fora do escopo.
 
-- `src/main/index.ts`: ciclo de vida, janela, tray e validação de IPC.
-- `src/preload/index.ts`: ponte tipada com uma operação explícita de posicionamento.
-- `src/shared/island.ts`: contratos e geometria em unidades lógicas do Electron.
-- `src/renderer/src/`: interface React e estilos.
-- `tests/`: testes da lógica crítica de posicionamento.
-- `tests/main.test.ts`: fronteira IPC e ciclo de vida com Electron simulado.
+## Arquitetura
 
-A janela inicial mede até 1120 × 760 unidades lógicas, centralizada na área útil. É opaca, tem bordas nativas e não permanece sempre acima dos outros aplicativos. O desenho anterior de ilha flutuante foi substituído pela escolha explícita do usuário por uma janela completa semelhante à organização do OpenBot. A referência Kobi inspirou a proposta de assistente pessoal; nenhum asset ou código proprietário foi copiado.
+- `src/main/index.ts`: janela, tray, foco e IPC validado.
+- `src/preload/index.ts`: API explícita tipada, sem canal genérico.
+- `src/shared/island.ts`: estado, enumeração das quatro bordas e geometria.
+- `src/renderer/src/`: interface e estilos; textura sem imagens externas.
+- `tests/`: ancoragem, dimensão, validação IPC, foco e encerramento.
 
-Quando o monitor muda ou é removido, a geometria é limitada à área útil disponível. A posição escolhida não é salva entre execuções nesta versão. Em larguras menores, a navegação usa ícones acessíveis e o conteúdo ganha rolagem. Movimento reduzido do sistema é respeitado.
+Compacta: 400 × 32 unidades lógicas na horizontal, 32 × 400 na vertical. Expandida: até 650 × 460. A janela acompanha esse tamanho, sem superfície transparente permanente grande. Cantos arredondados permitem passagem de cliques por `setIgnoreMouseEvents`.
 
-O renderer usa a redução padrão de atividade em segundo plano do Electron. Não há animação contínua; o relógio é atualizado a cada 15 segundos.
+Sandbox e isolamento de contexto ativos, Node indisponível no renderer, validação do emissor/frame/URL e de todos os argumentos IPC. Navegação, novas janelas e permissões bloqueadas. Sem execução de shell, telemetria ou segredos.
 
-Segurança: sandbox e isolamento de contexto ativos, Node desativado no renderer, emissor/frame/URL e argumentos verificados no IPC, novas janelas e navegação bloqueadas, permissões negadas por padrão. Sem shell, telemetria, serviços remotos ou tokens. [Referência de segurança do Electron](https://www.electronjs.org/docs/latest/tutorial/security/).
-
-Estado visual local usa React; Zustand, Zod, persistência e electron-builder serão adicionados quando houver necessidade nos marcos seguintes. Não há camadas vazias. TypeScript 6 foi selecionado por compatibilidade com typescript-eslint; as versões resolvidas ficam no lockfile.
-
-O recarregamento automático do renderer está desativado para evitar o preâmbulo inline de React Refresh e manter a CSP restritiva. Reinicie `pnpm dev` após editar a interface. Não desative a CSP para desenvolver.
+O renderer mantém execução em segundo plano para evitar congelamento da renderização de uma janela transparente sem foco. O mascote tem movimento ocioso e passeios restritos ao cabeçalho e às abas. Clique nele para descansar/acordar. Desligar animações em Ajustes ou ativar movimento reduzido no Windows desativa passeios, gestos CSS, piscadas e acompanhamento do cursor. O relógio atualiza a cada 15 segundos; com timer ativo, a cada segundo. O reload automático está desativado para manter a CSP sem o preâmbulo inline de React Refresh; reinicie `pnpm dev` após editar.
 
 ## Validação
 
-Consulte `docs/window-design.md` para a validação da versão atual. `docs/validation.md` registra a versão anterior. `artifacts/` contém capturas locais e é ignorado pelo Git. Electron pode escrever cache e dados técnicos no diretório `userData` padrão mesmo sem persistência de funcionalidades.
+O workflow `.github/workflows/check.yml` executa tipos, lint, testes, build Electron e build C# no Windows quando o projeto for enviado ao GitHub. Testes simulados não substituem o aceite real de notificações, Spotify, arraste entre aplicativos, foco, DPI e suspensão/retomada.
+
+Capturas e builds locais ficam em pastas ignoradas pelo Git. Electron pode criar seu cache técnico em userData.

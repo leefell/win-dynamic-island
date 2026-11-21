@@ -1,13 +1,15 @@
 {
   "name": "desktop-island",
-  "version": "0.2.0",
+  "version": "0.3.4",
   "private": true,
   "description": "Uma ilha de produtividade para Windows",
   "main": "out/main/index.js",
   "author": "Desktop Island",
   "license": "UNLICENSED",
   "packageManager": "pnpm@12.21.0",
-  "engines": { "node": ">=24 <25" },
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
@@ -18,12 +20,18 @@
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
   },
   "dependencies": {
+    "google-auth-library": "^11.3.4",
+    "ical.js": "^2.2.1",
+    "motion": "^14.14.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -31,6 +39,7 @@
     "electron": "45.3.2",
     "electron-vite": "6.0.0",
     "eslint": "^10.15.0",
+    "jsdom": "^31.0.1",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.2",

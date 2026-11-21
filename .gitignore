@@ -3,3 +3,8 @@ out/
 dist/
 *.log
 artifacts/
+
+.tools/
+native/**/bin/
+native/**/obj/
+native-bin/
