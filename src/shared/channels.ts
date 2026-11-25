@@ -4,6 +4,7 @@ export const PRODUCTIVITY = {
   get: "data:get",
   changed: "data:changed",
   error: "data:error",
+  taskSetDone: "tasks:set-done",
   taskSave: "tasks:save",
   taskDelete: "tasks:delete",
   noteCreate: "notes:create",
@@ -18,7 +19,7 @@ export const PRODUCTIVITY = {
   shortcutOpen: "shortcuts:open",
   capture: "capture:save",
   captureOpen: "capture:open",
-  captureHide: "capture:hide",
+  captureShow: "capture:show",
   calendarStatus: "calendar:status",
   calendarCancel: "calendar:cancel",
   calendarConnect: "calendar:connect",
@@ -26,4 +27,9 @@ export const PRODUCTIVITY = {
   calendarDisconnect: "calendar:disconnect",
 } as const;
 
-export const SEARCH = { open: "search:open", ready: "search:ready", request: "search:request", close: "search:close", status: "search:status" } as const;
+export const SEARCH = {
+  open: "search:open",
+  request: "search:request",
+  close: "search:close",
+  status: "search:status",
+} as const;

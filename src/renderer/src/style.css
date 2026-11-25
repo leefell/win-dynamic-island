@@ -228,8 +228,18 @@ p {
 .companion-territory .companion {
   pointer-events: auto;
 }
-.companion-territory .companion { width: 48px; height: 48px; }
-.companion-body { position: relative; display: grid; place-items: center; width: 36px; height: 40px; transform-origin: center; }
+.companion-territory .companion {
+  width: 48px;
+  height: 48px;
+}
+.companion-body {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 40px;
+  transform-origin: center;
+}
 .companion-resting .mascot-eyes {
   transform: scaleY(0.15);
   transform-origin: 24px 23px;

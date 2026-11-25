@@ -14,6 +14,7 @@ export interface Bounds {
   height: number;
 }
 export const CHANNEL = {
+  ready: "island:ready",
   get: "island:get",
   edge: "island:edge",
   expand: "island:expand",
@@ -23,6 +24,7 @@ export const CHANNEL = {
 } as const;
 export interface DesktopAPI extends ProductivityAPI, HubAPI, SearchAPI {
   getState(): Promise<IslandState>;
+  rendererReady(): Promise<void>;
   setEdge(edge: Edge): Promise<void>;
   setExpanded(expanded: boolean): Promise<void>;
   setInteractive(interactive: boolean): void;

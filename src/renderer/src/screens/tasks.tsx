@@ -4,9 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import type { Data, Task } from "../../../shared/productivity";
 import type { OpenRequest } from "../../../shared/workspace";
 import { localDateInput, dateInputMillis } from "../local-date";
-export function Tasks({ data, run, request }: { data: Data; run: Run; request?: OpenRequest | null }) {
+export function Tasks({
+  data,
+  run,
+  request,
+}: {
+  data: Data;
+  run: Run;
+  request?: OpenRequest | null;
+}) {
   const [title, setTitle] = useState("");
-  const drafts = useRef<{ id: string | null; title: string; due: string; reminder: string }[]>([]);
+  const drafts = useRef<
+    { id: string | null; title: string; due: string; reminder: string }[]
+  >([]);
   const [draftCount, setDraftCount] = useState(0);
   const [due, setDue] = useState("");
   const [reminder, setReminder] = useState("");
@@ -37,14 +47,25 @@ export function Tasks({ data, run, request }: { data: Data; run: Run; request?: 
     if (id === editingRef.current) return;
     const task = data.tasks.find((t) => t.id === id);
     if (!task) return;
-    const old = data.tasks.find(t => t.id === editingRef.current);
-    if (title.trim() && (title !== old?.title || due !== localDateInput(old?.dueAt) || reminder !== localDateInput(old?.reminderAt))) {
-      drafts.current = [...drafts.current.filter(d => d.id !== editingRef.current), {id:editingRef.current,title,due,reminder}];
+    const old = data.tasks.find((t) => t.id === editingRef.current);
+    if (
+      title.trim() &&
+      (title !== old?.title ||
+        due !== localDateInput(old?.dueAt) ||
+        reminder !== localDateInput(old?.reminderAt))
+    ) {
+      drafts.current = [
+        ...drafts.current.filter((d) => d.id !== editingRef.current),
+        { id: editingRef.current, title, due, reminder },
+      ];
       setDraftCount(drafts.current.length);
     }
-    changeEditor(task.title, task.id); setFilter(task.done ? "done" : "pending");
+    changeEditor(task.title, task.id);
+    setFilter(task.done ? "done" : "pending");
   };
-  useEffect(() => { if (request) chooseRef.current(request.id); }, [request]);
+  useEffect(() => {
+    if (request) chooseRef.current(request.id);
+  }, [request]);
   async function save() {
     if (
       saving.current ||
@@ -57,12 +78,13 @@ export function Tasks({ data, run, request }: { data: Data; run: Run; request?: 
     const version = revision.current;
     const sourceId = editingRef.current;
     const old = data.tasks.find((t) => t.id === editing);
-    const task: Task = {
+    const task: Omit<Task, "done" | "reminderFiredAt"> = {
       id: old?.id ?? crypto.randomUUID(),
       title: title.trim(),
-      done: old?.done ?? false,
       ...(due || old?.dueAt != null ? { dueAt: dateInputMillis(due) } : {}),
-      ...(reminder || old?.reminderAt != null ? { reminderAt: dateInputMillis(reminder) } : {}),
+      ...(reminder || old?.reminderAt != null
+        ? { reminderAt: dateInputMillis(reminder) }
+        : {}),
     };
     try {
       if (
@@ -97,12 +119,32 @@ export function Tasks({ data, run, request }: { data: Data; run: Run; request?: 
       <h1>
         Tarefas<span>.</span>
       </h1>
-      {draftCount > 0 && <GlassButton type="button" onClick={() => {
-        const draft = drafts.current.pop(); if (!draft) return;
-        if (draft.id && !data.tasks.some(t => t.id === draft.id)) { setDraftCount(drafts.current.length); return; }
-        if (title.trim()) drafts.current.unshift({id:editingRef.current,title,due,reminder});
-        changeEditor(draft.title,draft.id); setDue(draft.due); setReminder(draft.reminder); setDraftCount(drafts.current.length);
-      }}>Retomar rascunho ({draftCount})</GlassButton>}
+      {draftCount > 0 && (
+        <GlassButton
+          type="button"
+          onClick={() => {
+            const draft = drafts.current.pop();
+            if (!draft) return;
+            if (draft.id && !data.tasks.some((t) => t.id === draft.id)) {
+              setDraftCount(drafts.current.length);
+              return;
+            }
+            if (title.trim())
+              drafts.current.unshift({
+                id: editingRef.current,
+                title,
+                due,
+                reminder,
+              });
+            changeEditor(draft.title, draft.id);
+            setDue(draft.due);
+            setReminder(draft.reminder);
+            setDraftCount(drafts.current.length);
+          }}
+        >
+          Retomar rascunho ({draftCount})
+        </GlassButton>
+      )}
       <form
         className="inline-form task-compose"
         onSubmit={(e) => {
@@ -129,8 +171,39 @@ export function Tasks({ data, run, request }: { data: Data; run: Run; request?: 
         >
           {editing ? "Salvar" : "Adicionar"}
         </GlassButton>
-        <div className="task-dates"><label>Prazo<input aria-label="Prazo da tarefa" type="datetime-local" value={due} disabled={editing !== null && deletingTasks.has(editing)} onChange={(e) => { revision.current++; setDue(e.target.value); }} /></label><label>Lembrar em<input aria-label="Lembrete da tarefa" type="datetime-local" value={reminder} disabled={editing !== null && deletingTasks.has(editing)} onChange={(e) => { revision.current++; setReminder(e.target.value); }} /></label></div>
-        <p className="helper">Lembretes são enviados enquanto a Island estiver em execução, inclusive recolhida. Confira se as notificações estão ativadas em Ajustes.</p>
+        <div className="task-dates">
+          <label>
+            Prazo
+            <input
+              aria-label="Prazo da tarefa"
+              type="datetime-local"
+              value={due}
+              disabled={editing !== null && deletingTasks.has(editing)}
+              onChange={(e) => {
+                revision.current++;
+                setDue(e.target.value);
+              }}
+            />
+          </label>
+          <label>
+            Lembrar em
+            <input
+              aria-label="Lembrete da tarefa"
+              type="datetime-local"
+              value={reminder}
+              disabled={editing !== null && deletingTasks.has(editing)}
+              onChange={(e) => {
+                revision.current++;
+                setReminder(e.target.value);
+              }}
+            />
+          </label>
+        </div>
+        <p className="helper">
+          Lembretes são enviados enquanto a Island estiver em execução,
+          inclusive recolhida. Confira se as notificações estão ativadas em
+          Ajustes.
+        </p>
       </form>
       {editing && (
         <GlassButton
@@ -169,16 +242,24 @@ export function Tasks({ data, run, request }: { data: Data; run: Run; request?: 
                   disabled={deletingTasks.has(task.id)}
                   onChange={(e) =>
                     void run(
-                      window.desktopAPI.saveTask({
-                        ...task,
-                        done: e.target.checked,
-                      }),
+                      window.desktopAPI.setTaskDone(task.id, e.target.checked),
                     )
                   }
                 />
                 <span className={task.done ? "done" : ""}>{task.title}</span>
               </label>
-              {(task.dueAt || task.reminderAt) && <p className={`task-deadline ${!task.done && task.dueAt && task.dueAt < Date.now() ? "overdue" : ""}`}>{task.dueAt ? `Prazo: ${new Date(task.dueAt).toLocaleString("pt-BR")}` : "Sem prazo"}{task.reminderAt ? ` · ${task.reminderFiredAt === task.reminderAt ? "Lembrete processado" : "Lembrete"}: ${new Date(task.reminderAt).toLocaleString("pt-BR")}` : ""}</p>}
+              {(task.dueAt || task.reminderAt) && (
+                <p
+                  className={`task-deadline ${!task.done && task.dueAt && task.dueAt < Date.now() ? "overdue" : ""}`}
+                >
+                  {task.dueAt
+                    ? `Prazo: ${new Date(task.dueAt).toLocaleString("pt-BR")}`
+                    : "Sem prazo"}
+                  {task.reminderAt
+                    ? ` · ${task.reminderFiredAt === task.reminderAt ? "Lembrete processado" : "Lembrete"}: ${new Date(task.reminderAt).toLocaleString("pt-BR")}`
+                    : ""}
+                </p>
+              )}
               <div className="row-actions">
                 <GlassButton
                   aria-label={`Editar ${task.title}`}

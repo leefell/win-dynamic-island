@@ -27,13 +27,26 @@ export function Companion({ enabled }: { enabled: boolean }) {
       const left = Math.max(0, header?.left ?? 0);
       const top = Math.max(0, header?.top ?? 0);
       const right = Math.min(innerWidth, header?.right ?? innerWidth);
-      const bottom = Math.max(top, Math.min(innerHeight, nav?.bottom ?? top + 100));
-      setClip(`inset(${top}px ${innerWidth - right}px ${innerHeight - bottom}px ${left}px)`);
-      return { left: left + 10, top: top + 10, right: Math.max(left + 10, right - 58), bottom: Math.max(top + 10, bottom - 58) };
+      const bottom = Math.max(
+        top,
+        Math.min(innerHeight, nav?.bottom ?? top + 100),
+      );
+      setClip(
+        `inset(${top}px ${innerWidth - right}px ${innerHeight - bottom}px ${left}px)`,
+      );
+      return {
+        left: left + 10,
+        top: top + 10,
+        right: Math.max(left + 10, right - 58),
+        bottom: Math.max(top + 10, bottom - 58),
+      };
     };
     const homePosition = () => {
       const rect = home.current?.getBoundingClientRect();
-      return containCompanion({ x: (rect?.left ?? 24) - 6, y: (rect?.top ?? 24) - 4 }, territory());
+      return containCompanion(
+        { x: (rect?.left ?? 24) - 6, y: (rect?.top ?? 24) - 4 },
+        territory(),
+      );
     };
     const placeAtHome = () => {
       movement?.stop();
@@ -53,11 +66,21 @@ export function Companion({ enabled }: { enabled: boolean }) {
       setMood("idle");
       setMoving(true);
       scope.current.dataset.activity = move.action;
-      movement = animate(scope.current, { x: move.x, y: move.y }, {
-        duration: move.duration, ease: move.action === "run" ? "linear" : "easeInOut",
-      });
+      movement = animate(
+        scope.current,
+        { x: move.x, y: move.y },
+        {
+          duration: move.duration,
+          ease: move.action === "run" ? "linear" : "easeInOut",
+        },
+      );
       const body = scope.current.querySelector(".companion-body");
-      if (body) tumble = animate(body, { rotate: move.rotation }, { duration: move.duration, ease: "easeInOut" });
+      if (body)
+        tumble = animate(
+          body,
+          { rotate: move.rotation },
+          { duration: move.duration, ease: "easeInOut" },
+        );
       position.current = move.target;
       landing = setTimeout(() => {
         if (!live) return;
@@ -111,22 +134,24 @@ export function Companion({ enabled }: { enabled: boolean }) {
             }
             onClick={() => setResting((value) => !value)}
           >
-            <span className="companion-body"><Mascot size={36} enabled={enabled} />
-            <span className="companion-feet" aria-hidden="true">
-              <i />
-              <i />
+            <span className="companion-body">
+              <Mascot size={36} enabled={enabled} />
+              <span className="companion-feet" aria-hidden="true">
+                <i />
+                <i />
+              </span>
+              {(resting || mood === "nap") && (
+                <span className="companion-zzz" aria-hidden="true">
+                  zz
+                </span>
+              )}
+              {!resting && mood === "grumble" && (
+                <span className="companion-grumble" aria-hidden="true">
+                  hm…
+                </span>
+              )}
             </span>
-            {(resting || mood === "nap") && (
-              <span className="companion-zzz" aria-hidden="true">
-                zz
-              </span>
-            )}
-            {!resting && mood === "grumble" && (
-              <span className="companion-grumble" aria-hidden="true">
-                hm…
-              </span>
-            )}
-          </span></button>
+          </button>
         </div>,
         document.body,
       )}

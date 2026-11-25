@@ -42,7 +42,10 @@ const tasksData = () => ({
   ],
 });
 const api = {
-  searchStatus: vi.fn(async () => ({ state: "active", accelerator: "Ctrl+Shift+K" })),
+  searchStatus: vi.fn(async () => ({
+    state: "active",
+    accelerator: "Ctrl+Shift+K",
+  })),
   getData: vi.fn(async () => notesData()),
   onFlushNotes: vi.fn(() => () => {}),
   saveNote: vi.fn(async () => {}),
@@ -54,7 +57,10 @@ const api = {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.resetAllMocks();
-  api.searchStatus.mockResolvedValue({ state: "active", accelerator: "Ctrl+Shift+K" });
+  api.searchStatus.mockResolvedValue({
+    state: "active",
+    accelerator: "Ctrl+Shift+K",
+  });
   api.getData.mockImplementation(async () => notesData());
   api.onFlushNotes.mockImplementation(() => () => {});
   for (const save of [
@@ -148,7 +154,30 @@ it("a failed deletion keeps A's unsaved draft available for saving", async () =>
   expect(noteContent().value).toBe("Rascunho de A");
   expect(noteContent().disabled).toBe(false);
   await click("Salvar agora");
-  expect(api.saveNote).toHaveBeenCalledWith({ id: a, title: "Nota A", content: "Rascunho de A" });
+  expect(api.saveNote).toHaveBeenCalledWith({
+    id: a,
+    title: "Nota A",
+    content: "Rascunho de A",
+  });
+});
+
+it("saves A's draft before selecting B after a failed deletion", async () => {
+  const deletion = deferred();
+  api.deleteNote.mockReturnValueOnce(deletion.promise);
+  render(<Notes data={notesData()} run={run} expanded />);
+  await click("Nota A");
+  fireEvent.change(noteContent(), { target: { value: "Rascunho de A" } });
+  await click("Excluir nota");
+  await click("Confirmar");
+  await click("Nota B");
+  expect(noteContent().value).toBe("Rascunho de A");
+  await act(async () => deletion.reject(new Error("disk failed")));
+  expect(api.saveNote).toHaveBeenCalledWith({
+    id: a,
+    title: "Nota A",
+    content: "Rascunho de A",
+  });
+  expect(noteContent().value).toBe("Conteúdo B");
 });
 
 it("selecting the current note before autosave never restores the stale prop", async () => {
@@ -214,14 +243,11 @@ it("a delayed save of A leaves B's selected editor and new text intact", async (
   fireEvent.change(taskTitle(), { target: { value: "B em edição" } });
   await act(async () => saving.resolve());
   expect(taskTitle().value).toBe("B em edição");
-  expect(
-    screen.getByRole("button", { name: "Salvar" }),
-  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Salvar" })).toBeTruthy();
   await act(async () => submitTask());
   expect(api.saveTask).toHaveBeenLastCalledWith({
     id: b,
     title: "B em edição",
-    done: false,
   });
 });
 
@@ -240,7 +266,6 @@ it("a delayed delete of task A does not clear B's editor", async () => {
   expect(api.saveTask).toHaveBeenLastCalledWith({
     id: b,
     title: "B preservada",
-    done: false,
   });
 });
 
@@ -260,10 +285,26 @@ it("a settings publication preserves unsaved form fields in the mounted componen
 it("preserves unsent task text when search opens a different task", async () => {
   const data = tasksData();
   const view = render(<Tasks data={data} run={run} />);
-  fireEvent.change(screen.getByRole("textbox", { name: "Título da tarefa" }), { target: { value: "Rascunho local" } });
-  view.rerender(<Tasks data={data} run={run} request={{ id: b, token: "search" }} />);
-  expect((screen.getByRole("textbox", { name: "Título da tarefa" }) as HTMLInputElement).value).toBe("Tarefa B");
+  fireEvent.change(screen.getByRole("textbox", { name: "Título da tarefa" }), {
+    target: { value: "Rascunho local" },
+  });
+  view.rerender(
+    <Tasks data={data} run={run} request={{ id: b, token: "search" }} />,
+  );
+  expect(
+    (
+      screen.getByRole("textbox", {
+        name: "Título da tarefa",
+      }) as HTMLInputElement
+    ).value,
+  ).toBe("Tarefa B");
   await click("Retomar rascunho (1)");
-  expect((screen.getByRole("textbox", { name: "Título da tarefa" }) as HTMLInputElement).value).toBe("Rascunho local");
+  expect(
+    (
+      screen.getByRole("textbox", {
+        name: "Título da tarefa",
+      }) as HTMLInputElement
+    ).value,
+  ).toBe("Rascunho local");
   expect(api.saveTask).not.toHaveBeenCalled();
 });

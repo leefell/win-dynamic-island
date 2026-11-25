@@ -23,6 +23,7 @@ export function Notes({
   const [category, setCategory] = useState("all");
   const draftRef = useRef<Note | null>(null);
   const dirty = useRef(false);
+  const deletingDraft = useRef<Promise<boolean> | null>(null);
   const revision = useRef(0);
   const selection = useRef(new NoteSelection());
   const pendingDeletes = useRef(new Set<string>());
@@ -30,6 +31,7 @@ export function Notes({
     new Set(),
   );
   const flush = async () => {
+    if (deletingDraft.current) await deletingDraft.current;
     if (!dirty.current || !draftRef.current) return true;
     const note = draftRef.current,
       version = revision.current;
@@ -43,16 +45,7 @@ export function Notes({
   };
   const flushRef = useRef(flush);
   flushRef.current = flush;
-  useEffect(
-    () =>
-      window.desktopAPI.onFlushNotes(async () => {
-        for (let attempt = 0; attempt < 3 && dirty.current; attempt++) {
-          if (!(await flushRef.current())) return false;
-        }
-        return !dirty.current;
-      }),
-    [],
-  );
+  useEffect(() => window.desktopAPI.onFlushNotes(() => flushRef.current()), []);
   useEffect(() => {
     if (!dirty.current) return;
     const timeout = setTimeout(
@@ -105,7 +98,13 @@ export function Notes({
   }
   const selectRef = useRef(select);
   selectRef.current = select;
-  useEffect(() => { if (request) { setQuery(""); setCategory("all"); void selectRef.current(request.id); } }, [request]);
+  useEffect(() => {
+    if (request) {
+      setQuery("");
+      setCategory("all");
+      void selectRef.current(request.id);
+    }
+  }, [request]);
   async function create() {
     if (!(await flush())) return;
     try {
@@ -125,8 +124,10 @@ export function Notes({
     const version = ++revision.current;
     setConfirm(false);
     setStatus("Excluindo…");
+    const deletion = run(window.desktopAPI.deleteNote(note.id));
+    if (wasDirty) deletingDraft.current = deletion;
     try {
-      const ok = await run(window.desktopAPI.deleteNote(note.id));
+      const ok = await deletion;
       // A's completion must never reset B's editor or mark B as dirty.
       if (draftRef.current?.id !== note.id || revision.current !== version)
         return;
@@ -140,6 +141,7 @@ export function Notes({
         setStatus("Falha ao excluir · tente novamente");
       }
     } finally {
+      if (deletingDraft.current === deletion) deletingDraft.current = null;
       pendingDeletes.current.delete(note.id);
       setDeletingNotes(new Set(pendingDeletes.current));
     }
@@ -158,22 +160,80 @@ export function Notes({
           Nova nota
         </GlassButton>
       </div>
-      <div className="notes-organization"><input aria-label="Buscar notas" placeholder="Buscar título, conteúdo ou categoria…" value={query} onChange={(e) => setQuery(e.target.value)} /><select aria-label="Filtrar categoria" value={category} onChange={(e) => setCategory(e.target.value)}><option value="all">Todas as categorias</option><option value="none">Sem categoria</option>{[...new Set(data.notes.map((n) => n.category).filter((s): s is string => !!s))].sort().map((c) => <option key={c} value={`category:${c}`}>{c}</option>)}</select></div>
+      <div className="notes-organization">
+        <input
+          aria-label="Buscar notas"
+          placeholder="Buscar título, conteúdo ou categoria…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          aria-label="Filtrar categoria"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        >
+          <option value="all">Todas as categorias</option>
+          <option value="none">Sem categoria</option>
+          {[
+            ...new Set(
+              data.notes.map((n) => n.category).filter((s): s is string => !!s),
+            ),
+          ]
+            .sort()
+            .map((c) => (
+              <option key={c} value={`category:${c}`}>
+                {c}
+              </option>
+            ))}
+        </select>
+      </div>
       <div className="note-tabs">
-        {data.notes.filter((note) => normalizeSearch(`${note.title} ${note.content} ${note.category || ""}`).includes(normalizeSearch(query)) && (category === "all" || (category === "none" ? !note.category : note.category === category.slice(9)))).sort((a,b) => Number(!!b.pinned) - Number(!!a.pinned)).map((note) => (
-          <GlassButton
-            key={note.id}
-            aria-pressed={note.id === selected}
-            disabled={deletingNotes.has(note.id)}
-            onClick={() => void select(note.id)}
-          >
-            {note.pinned && <span aria-label="Fixada">★ </span>}{note.title || "Sem título"}
-          </GlassButton>
-        ))}
+        {data.notes
+          .filter(
+            (note) =>
+              normalizeSearch(
+                `${note.title} ${note.content} ${note.category || ""}`,
+              ).includes(normalizeSearch(query)) &&
+              (category === "all" ||
+                (category === "none"
+                  ? !note.category
+                  : note.category === category.slice(9))),
+          )
+          .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
+          .map((note) => (
+            <GlassButton
+              key={note.id}
+              aria-pressed={note.id === selected}
+              disabled={deletingNotes.has(note.id)}
+              onClick={() => void select(note.id)}
+            >
+              {note.pinned && <span aria-label="Fixada">★ </span>}
+              {note.title || "Sem título"}
+            </GlassButton>
+          ))}
       </div>
       {draft ? (
         <div className="note-editor">
-          <div className="note-metadata"><label>Categoria<input aria-label="Categoria da nota" placeholder="Pessoal, trabalho, ideias…" maxLength={40} value={draft.category ?? ""} disabled={deletingNotes.has(draft.id)} onChange={(e) => edit({ ...draft, category: e.target.value })} /></label><GlassButton aria-pressed={!!draft.pinned} disabled={deletingNotes.has(draft.id)} onClick={() => edit({ ...draft, pinned: !draft.pinned })}>{draft.pinned ? "Desafixar nota" : "Fixar nota"}</GlassButton></div>
+          <div className="note-metadata">
+            <label>
+              Categoria
+              <input
+                aria-label="Categoria da nota"
+                placeholder="Pessoal, trabalho, ideias…"
+                maxLength={40}
+                value={draft.category ?? ""}
+                disabled={deletingNotes.has(draft.id)}
+                onChange={(e) => edit({ ...draft, category: e.target.value })}
+              />
+            </label>
+            <GlassButton
+              aria-pressed={!!draft.pinned}
+              disabled={deletingNotes.has(draft.id)}
+              onClick={() => edit({ ...draft, pinned: !draft.pinned })}
+            >
+              {draft.pinned ? "Desafixar nota" : "Fixar nota"}
+            </GlassButton>
+          </div>
           <input
             aria-label="Título da nota"
             placeholder="Título"

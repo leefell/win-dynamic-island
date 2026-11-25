@@ -1,6 +1,11 @@
 import { SearchShortcutSchema } from "./search";
 import { z } from "zod";
-import { ShortcutSchema, CalendarSchema, emptyCalendar, type WorkspaceAPI } from "./workspace";
+import {
+  ShortcutSchema,
+  CalendarSchema,
+  emptyCalendar,
+  type WorkspaceAPI,
+} from "./workspace";
 export const SettingsSchema = z
   .object({
     searchEnabled: z.boolean().default(true),
@@ -110,7 +115,8 @@ export type AppId = z.infer<typeof AppIdSchema>;
 export interface ProductivityAPI extends WorkspaceAPI {
   onFlushNotes(callback: () => Promise<boolean>): () => void;
   getData(): Promise<Data>;
-  saveTask(task: Task): Promise<void>;
+  saveTask(task: Omit<Task, "done" | "reminderFiredAt">): Promise<void>;
+  setTaskDone(id: string, done: boolean): Promise<void>;
   deleteTask(id: string): Promise<void>;
   createNote(): Promise<string>;
   saveNote(note: Note): Promise<void>;

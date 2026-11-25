@@ -39,3 +39,11 @@ Data: 15/11/2026. Ambiente: Windows build 26300, tela principal 1920 × 1080, es
 7. Repita em outros DPIs, monitores e Windows 10 antes de considerar a base homologada.
 
 O código do Marco 1 está entregue; a homologação nativa completa permanece pendente nos cenários acima. Nenhum marco seguinte foi iniciado.
+
+
+## Validação das correções da auditoria
+
+- `pnpm check` passou no Windows com TypeScript, ESLint, 107 testes em 18 arquivos e build Electron.
+- O helper C# foi publicado para Windows x64 com o runtime .NET incluído. O preview foi reiniciado pelo fluxo normal de encerramento. O arquivo de log de erros ficou vazio após a abertura.
+- A preparação usada pelos dois pacotes instalou 33 dependências de produção na pasta de teste. A árvore veio sem links simbólicos e carregou `zod`, `ical.js` e `google-auth-library` a partir da pasta preparada.
+- Falta verificar a interação real com a captura nas quatro bordas e a entrega de lembretes pelo Windows. A autorização da central de notificações em paralelo com o Spotify depende de uma sessão com identidade de pacote. Nesta rodada, foram verificados o código compilado e a preparação de dependências, sem assinatura, instalação ou teste do pacote final.

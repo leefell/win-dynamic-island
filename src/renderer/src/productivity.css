@@ -786,34 +786,184 @@
 }
 
 /* Workspace: compact controls, readable overlays and keyboard focus. */
-.workspace-toolbar, .search-heading, .summary-stats, .task-dates, .note-tools { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-.workspace-toolbar { padding:8px 18px; }
-.workspace-toolbar small { opacity:.65; margin-left:8px; }
-.search-overlay { position:absolute; inset:0; z-index:100; background:rgba(0,0,0,.65); padding:20px; display:flex; align-items:flex-start; }
-.search-dialog { width:100%; max-height:100%; overflow:auto; padding:18px; border:1px solid #4a435c; border-radius:24px; background:#15131b; box-shadow:0 16px 60px #0009; }
-.search-heading { justify-content:space-between; margin-bottom:14px; }
-.search-dialog input, .quick-capture textarea, .shortcut-form input, .shortcut-form select, .task-dates input { width:100%; background:#222029; color:#f5f5f5; border:1px solid #494352; border-radius:12px; padding:10px; box-sizing:border-box; }
-.search-results { display:grid; gap:6px; margin-top:12px; }
-.search-results button, .summary-row, .custom-shortcut > button { display:flex; flex-direction:column; gap:5px; text-align:left; padding:12px; border:1px solid transparent; border-radius:14px; background:#ffffff06; color:#f5f5f5; overflow-wrap:anywhere; }
-.search-results button.search-selected { background:#b8a4ff22; border-color:#b8a4ff80; }
-.search-results small, .search-results span, .summary-row small, .custom-shortcut small { color:#c2bbce; }
-.search-results span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
-.search-heading button { background:transparent; color:#f5f5f5; border:0; font-size:24px; }
-.summary-stats { justify-content:space-between; margin:12px 0; font-size:12px; color:#ccc6d6; }
-.summary-stats strong { display:block; color:#b8a4ff; font-size:22px; }
-.summary-columns { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-.summary-columns h2 { font-size:14px; }
-.summary-row { width:100%; margin:6px 0; font-size:13px; }
-.calendar-tools { margin-top:14px; }
-.task-dates { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 190px), 1fr)); width:100%; gap:12px; }
-.task-dates label { display:grid; gap:6px; min-width:0; font-size:12px; color:#ccc6d6; }
-.task-dates input { min-width:0; min-height:40px; color-scheme:dark; }
-.custom-shortcut { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
-.custom-shortcut > button { flex:1; min-width:150px; }
-.shortcut-form fieldset { border:1px solid #494352; border-radius:18px; display:grid; gap:12px; }
-.shortcut-form label { display:grid; gap:6px; }
-.quick-capture { background:#101014; color:#f5f5f5; height:100vh; overflow:auto; padding:24px; box-sizing:border-box; }
-.quick-capture h1 { font-size:24px; }
-.quick-capture textarea { min-height:130px; resize:vertical; margin:14px 0; }
-.search-dialog button:focus-visible, .summary-row:focus-visible, .custom-shortcut button:focus-visible { outline:2px solid #b8a4ff; outline-offset:2px; }
-@media (max-width:420px) { .summary-columns { grid-template-columns:1fr; } }
+.workspace-toolbar,
+.search-heading,
+.summary-stats,
+.task-dates,
+.note-tools {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.workspace-toolbar {
+  padding: 8px 18px;
+}
+.workspace-toolbar small {
+  opacity: 0.65;
+  margin-left: 8px;
+}
+.search-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0, 0, 0, 0.65);
+  padding: 20px;
+  display: flex;
+  align-items: flex-start;
+}
+.search-dialog {
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid #4a435c;
+  border-radius: 24px;
+  background: #15131b;
+  box-shadow: 0 16px 60px #0009;
+}
+.search-heading {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.search-dialog input,
+.quick-capture textarea,
+.shortcut-form input,
+.shortcut-form select,
+.task-dates input {
+  width: 100%;
+  background: #222029;
+  color: #f5f5f5;
+  border: 1px solid #494352;
+  border-radius: 12px;
+  padding: 10px;
+  box-sizing: border-box;
+}
+.search-results {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.search-results button,
+.summary-row,
+.custom-shortcut > button {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: #ffffff06;
+  color: #f5f5f5;
+  overflow-wrap: anywhere;
+}
+.search-results button.search-selected {
+  background: #b8a4ff22;
+  border-color: #b8a4ff80;
+}
+.search-results small,
+.search-results span,
+.summary-row small,
+.custom-shortcut small {
+  color: #c2bbce;
+}
+.search-results span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.search-heading button {
+  background: transparent;
+  color: #f5f5f5;
+  border: 0;
+  font-size: 24px;
+}
+.summary-stats {
+  justify-content: space-between;
+  margin: 12px 0;
+  font-size: 12px;
+  color: #ccc6d6;
+}
+.summary-stats strong {
+  display: block;
+  color: #b8a4ff;
+  font-size: 22px;
+}
+.summary-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.summary-columns h2 {
+  font-size: 14px;
+}
+.summary-row {
+  width: 100%;
+  margin: 6px 0;
+  font-size: 13px;
+}
+.calendar-tools {
+  margin-top: 14px;
+}
+.task-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  width: 100%;
+  gap: 12px;
+}
+.task-dates label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: #ccc6d6;
+}
+.task-dates input {
+  min-width: 0;
+  min-height: 40px;
+  color-scheme: dark;
+}
+.custom-shortcut {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.custom-shortcut > button {
+  flex: 1;
+  min-width: 150px;
+}
+.shortcut-form fieldset {
+  border: 1px solid #494352;
+  border-radius: 18px;
+  display: grid;
+  gap: 12px;
+}
+.shortcut-form label {
+  display: grid;
+  gap: 6px;
+}
+.quick-capture {
+  padding: 12px 0;
+}
+.quick-capture h1 {
+  font-size: 24px;
+}
+.quick-capture textarea {
+  min-height: 130px;
+  resize: vertical;
+  margin: 14px 0;
+}
+.search-dialog button:focus-visible,
+.summary-row:focus-visible,
+.custom-shortcut button:focus-visible {
+  outline: 2px solid #b8a4ff;
+  outline-offset: 2px;
+}
+@media (max-width: 420px) {
+  .summary-columns {
+    grid-template-columns: 1fr;
+  }
+}

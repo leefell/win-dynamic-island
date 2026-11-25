@@ -8,3 +8,21 @@ artifacts/
 native/**/bin/
 native/**/obj/
 native-bin/
+
+# Local configuration, credentials and signing keys
+.env
+.env.*
+!.env.example
+client_secret*.json
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Local data and backups
+productivity-v1.json*
+calendar-protected-v1.bin*
+
+# Internal notes. Keep the README's validation link public.
+/docs/*.md
+!/docs/validation.md

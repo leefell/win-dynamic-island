@@ -17,7 +17,12 @@ import { Focus, Notes, Preferences, Shortcuts, Tasks } from "./features";
 import { GlobalSearch } from "./screens/search";
 import { DaySummary } from "./screens/day-summary";
 import { QuickCapture } from "./screens/capture";
-import { BUILTIN_APPS, type OpenRequest, type SearchResult, type ShortcutAction } from "../../shared/workspace";
+import {
+  BUILTIN_APPS,
+  type OpenRequest,
+  type SearchResult,
+  type ShortcutAction,
+} from "../../shared/workspace";
 import "./style.css";
 declare global {
   interface Window {
@@ -48,7 +53,7 @@ const tabs = [
   { id: "files", label: "Arquivos" },
   { id: "settings", label: "Ajustes" },
 ] as const;
-type Tab = (typeof tabs)[number]["id"];
+type Tab = (typeof tabs)[number]["id"] | "capture";
 function App() {
   const [state, setState] = useState<IslandState>({
     edge: "top",
@@ -65,7 +70,9 @@ function App() {
   const searchActive = useRef(false);
   const choosingSearch = useRef(false);
   const searchGeneration = useRef(0);
-  useEffect(() => { if (!searchOpen) searchReturnFocus.current?.focus(); }, [searchOpen]);
+  useEffect(() => {
+    if (!searchOpen) searchReturnFocus.current?.focus();
+  }, [searchOpen]);
   const [noteRequest, setNoteRequest] = useState<OpenRequest | null>(null);
   const [taskRequest, setTaskRequest] = useState<OpenRequest | null>(null);
   const [draggingTab, setDraggingTab] = useState(false);
@@ -99,7 +106,16 @@ function App() {
   const [scope, animate] = useAnimate();
   const motionEnabled = !reduced && (data?.settings.animations ?? true);
   const ready = data !== null;
-  useEffect(() => { if (ready) void runStatus(); async function runStatus() { try { setSearchStatus(await window.desktopAPI.searchStatus()); } catch { /* Main may be closing. */ } } }, [ready, data?.settings.searchEnabled, data?.settings.searchAccelerator]);
+  useEffect(() => {
+    if (ready) void runStatus();
+    async function runStatus() {
+      try {
+        setSearchStatus(await window.desktopAPI.searchStatus());
+      } catch {
+        /* Main may be closing. */
+      }
+    }
+  }, [ready, data?.settings.searchEnabled, data?.settings.searchAccelerator]);
   useEffect(() => {
     if (!state.expanded || !ready || !scope.current) return;
     const targets = scope.current.querySelectorAll(
@@ -130,10 +146,18 @@ function App() {
       return false;
     }
   }, []);
-  const openTask = (id: string) => { setTaskRequest({id, token: crypto.randomUUID()}); setTab("tasks"); };
-  const onAction = (action: ShortcutAction) => { if (action === "capture") void run(window.desktopAPI.openCapture()); else setTab(action); };
+  const openTask = (id: string) => {
+    setTaskRequest({ id, token: crypto.randomUUID() });
+    setTab("tasks");
+  };
+  const onAction = (action: ShortcutAction) => {
+    if (action === "capture") void run(window.desktopAPI.openCapture());
+    else setTab(action);
+  };
   const closeSearch = (restore = true) => {
-    searchGeneration.current++; searchActive.current = false; setSearchOpen(false);
+    searchGeneration.current++;
+    searchActive.current = false;
+    setSearchOpen(false);
     void run(window.desktopAPI.closeSearch(restore));
   };
   const chooseResult = async (result: SearchResult) => {
@@ -141,19 +165,42 @@ function App() {
     choosingSearch.current = true;
     const generation = searchGeneration.current;
     try {
-    const latest = await window.desktopAPI.getData();
-    const exists = result.kind === "task" ? latest.tasks.some(t => t.id === result.id) : result.kind === "note" ? latest.notes.some(n => n.id === result.id) : BUILTIN_APPS.some(s => s.id === result.id) || latest.shortcuts.some(s => s.id === result.id);
-    if (!exists) { setError("Item não encontrado"); return; }
-    if (!(await window.desktopAPI.flushNotes()) || generation !== searchGeneration.current || !searchActive.current) return;
-    closeSearch(false);
-    if (result.kind === "task") openTask(result.id);
-    else if (result.kind === "note") { setNoteRequest({id:result.id, token:crypto.randomUUID()}); setTab("notes"); }
-    else {
-      const fixed = BUILTIN_APPS.find((app) => app.id === result.id);
-      if (fixed) void run(window.desktopAPI.openApp(fixed.id));
-      else void run(window.desktopAPI.openShortcut(result.id).then((action) => { if (action) onAction(action); }));
+      const latest = await window.desktopAPI.getData();
+      const exists =
+        result.kind === "task"
+          ? latest.tasks.some((t) => t.id === result.id)
+          : result.kind === "note"
+            ? latest.notes.some((n) => n.id === result.id)
+            : BUILTIN_APPS.some((s) => s.id === result.id) ||
+              latest.shortcuts.some((s) => s.id === result.id);
+      if (!exists) {
+        setError("Item não encontrado");
+        return;
+      }
+      if (
+        !(await window.desktopAPI.flushNotes()) ||
+        generation !== searchGeneration.current ||
+        !searchActive.current
+      )
+        return;
+      closeSearch(false);
+      if (result.kind === "task") openTask(result.id);
+      else if (result.kind === "note") {
+        setNoteRequest({ id: result.id, token: crypto.randomUUID() });
+        setTab("notes");
+      } else {
+        const fixed = BUILTIN_APPS.find((app) => app.id === result.id);
+        if (fixed) void run(window.desktopAPI.openApp(fixed.id));
+        else
+          void run(
+            window.desktopAPI.openShortcut(result.id).then((action) => {
+              if (action) onAction(action);
+            }),
+          );
+      }
+    } finally {
+      choosingSearch.current = false;
     }
-    } finally { choosingSearch.current = false; }
   };
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -164,21 +211,41 @@ function App() {
     const offData = window.desktopAPI.onData(setData);
     const offError = window.desktopAPI.onError(setError);
     const offSearch = window.desktopAPI.onSearch((token) => {
-      if (!searchActive.current) searchReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      searchGeneration.current++; searchActive.current = true; setSearchToken(token); setSearchOpen(true);
+      if (!searchActive.current)
+        searchReturnFocus.current =
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+      searchGeneration.current++;
+      searchActive.current = true;
+      setSearchToken(token);
+      setSearchOpen(true);
+    });
+    const offCapture = window.desktopAPI.onCapture(() => {
+      searchGeneration.current++;
+      searchActive.current = false;
+      setSearchOpen(false);
+      setTab("capture");
     });
     void run(window.desktopAPI.getState().then(setState));
-    void run(window.desktopAPI.getData().then(async (next) => { setData(next); await window.desktopAPI.searchReady(); }));
+    void run(
+      window.desktopAPI.getData().then(async (next) => {
+        setData(next);
+        await window.desktopAPI.rendererReady();
+      }),
+    );
     const key = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault(); void run(window.desktopAPI.requestSearch());
+        event.preventDefault();
+        void run(window.desktopAPI.requestSearch());
       }
       if (event.key === "Escape" && !event.defaultPrevented)
         void run(window.desktopAPI.setExpanded(false));
     };
     const pointer = (event: PointerEvent) =>
       window.desktopAPI.setInteractive(
-        event.target instanceof Element && !!event.target.closest(".island, .companion, .search-overlay"),
+        event.target instanceof Element &&
+          !!event.target.closest(".island, .companion, .search-overlay"),
       );
     const leave = () => window.desktopAPI.setInteractive(false);
     window.addEventListener("keydown", key);
@@ -189,6 +256,7 @@ function App() {
       offData();
       offError();
       offSearch();
+      offCapture();
       media.removeEventListener("change", sync);
       window.removeEventListener("keydown", key);
       window.removeEventListener("pointermove", pointer);
@@ -209,7 +277,11 @@ function App() {
     return () => clearInterval(id);
   }, [data?.timer]);
   useEffect(() => {
-    if (!state.expanded) { searchGeneration.current++; searchActive.current = false; setSearchOpen(false); }
+    if (!state.expanded) {
+      searchGeneration.current++;
+      searchActive.current = false;
+      setSearchOpen(false);
+    }
     if (state.expanded && !searchActive.current)
       document.querySelector<HTMLButtonElement>(".close-button")?.focus();
   }, [state.expanded]);
@@ -249,7 +321,11 @@ function App() {
             aria-label="Expandir Island"
             onClick={() => void run(window.desktopAPI.setExpanded(true))}
           >
-            <Mascot size={29} className="compact-mascot" enabled={motionEnabled} />
+            <Mascot
+              size={29}
+              className="compact-mascot"
+              enabled={motionEnabled}
+            />
             <span className="wordmark">island</span>
             <span className="compact-rule" />
             <time>
@@ -368,12 +444,34 @@ function App() {
               </GlassButton>
             ))}
           </nav>
-          {searchStatus?.state === "unavailable" && <p className="helper" role="status">Atalho de busca indisponível ou em uso. Use Buscar em tudo ou a bandeja; altere a combinação em Ajustes.</p>}
-          <div className="workspace-toolbar"><GlassButton onClick={() => void run(window.desktopAPI.requestSearch())}>⌕ Buscar em tudo <small>Ctrl+K</small></GlassButton><GlassButton onClick={() => void run(window.desktopAPI.openCapture())}>＋ Captura rápida</GlassButton></div>
+          {searchStatus?.state === "unavailable" && (
+            <p className="helper" role="status">
+              Atalho de busca indisponível ou em uso. Use Buscar em tudo ou a
+              bandeja; altere a combinação em Ajustes.
+            </p>
+          )}
+          <div className="workspace-toolbar">
+            <GlassButton
+              onClick={() => void run(window.desktopAPI.requestSearch())}
+            >
+              ⌕ Buscar em tudo <small>Ctrl+K</small>
+            </GlassButton>
+            <GlassButton
+              onClick={() => void run(window.desktopAPI.openCapture())}
+            >
+              ＋ Captura rápida
+            </GlassButton>
+          </div>
           {!data ? (
             <p className="empty">Carregando seus dados…</p>
           ) : (
             <>
+              <div hidden={tab !== "capture"}>
+                <QuickCapture
+                  active={state.expanded && tab === "capture" && !searchOpen}
+                  onClose={() => setTab("home")}
+                />
+              </div>
               <section className="overview" hidden={tab !== "home"}>
                 <div className="greeting">
                   <div>
@@ -475,7 +573,12 @@ function App() {
                 <Tasks data={data} run={run} request={taskRequest} />
               </div>
               <div hidden={tab !== "notes"}>
-                <Notes data={data} run={run} expanded={state.expanded} request={noteRequest} />
+                <Notes
+                  data={data}
+                  run={run}
+                  expanded={state.expanded}
+                  request={noteRequest}
+                />
               </div>
               <div hidden={tab !== "shortcuts"}>
                 <Shortcuts data={data} run={run} onAction={onAction} />
@@ -518,7 +621,14 @@ function App() {
             <span>Seus dados ficam neste computador.</span>
           </footer>
         </div>
-        {data && searchOpen && state.expanded && <GlobalSearch data={data} focusToken={searchToken} onChoose={(result) => void run(chooseResult(result))} onClose={() => closeSearch()} />}
+        {data && searchOpen && state.expanded && (
+          <GlobalSearch
+            data={data}
+            focusToken={searchToken}
+            onChoose={(result) => void run(chooseResult(result))}
+            onClose={() => closeSearch()}
+          />
+        )}
         {error && (
           <div className="error" role="alert">
             {error}
@@ -533,6 +643,6 @@ function App() {
 }
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {window.location.hash === "#capture" ? <QuickCapture /> : <App />}
+    <App />
   </StrictMode>,
 );
