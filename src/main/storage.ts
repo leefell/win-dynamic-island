@@ -37,7 +37,17 @@ export class Storage {
       // Only publish after the atomic replacement succeeds.
       await writeFile(
         this.file + ".tmp",
-        JSON.stringify({ ...validated, calendar: validated.calendar.source?.kind === "google" ? { ...validated.calendar, events: [] } : validated.calendar }, null, 2),
+        JSON.stringify(
+          {
+            ...validated,
+            calendar:
+              validated.calendar.source?.kind === "google"
+                ? { ...validated.calendar, events: [] }
+                : validated.calendar,
+          },
+          null,
+          2,
+        ),
         "utf8",
       );
       await rename(this.file + ".tmp", this.file);

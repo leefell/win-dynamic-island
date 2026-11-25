@@ -32,7 +32,10 @@ export async function setupProductivity(
   window: BrowserWindow,
   trusted: (e: IpcMainInvokeEvent | IpcMainEvent) => boolean,
   applySettings: (s: Settings) => void,
-  saveSettings?: (settings: Settings, commit: () => Promise<void>) => Promise<void>,
+  saveSettings?: (
+    settings: Settings,
+    commit: () => Promise<void>,
+  ) => Promise<void>,
 ) {
   const storage = new Storage(
     join(app.getPath("userData"), "productivity-v1.json"),
@@ -40,6 +43,7 @@ export async function setupProductivity(
   const warning = await storage.load();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
+  let checkingReminders = false;
   let reminderTimer: ReturnType<typeof setTimeout> | undefined;
   let rendererAlive = true;
   let releaseFlush: (() => void) | undefined;
@@ -110,26 +114,83 @@ export async function setupProductivity(
         Math.max(1, Math.min(2147483647, remaining(current))),
       );
   }
-  function scheduleReminders() {
+  function scheduleReminders(retryDelay = 1) {
     clearTimeout(reminderTimer);
-    const next = nextReminder(storage.snapshot().tasks);
-    if (!stopped && Number.isFinite(next)) reminderTimer = setTimeout(() => void checkReminders(), Math.max(1, Math.min(2147483647, next - Date.now())));
+    if (stopped || checkingReminders || !Notification.isSupported()) return;
+    const data = storage.snapshot();
+    if (!data.settings.notifications) return;
+    const next = nextReminder(data.tasks);
+    if (Number.isFinite(next)) {
+      reminderTimer = setTimeout(
+        () => void checkReminders(),
+        Math.max(retryDelay, Math.min(2147483647, next - Date.now())),
+      );
+    }
   }
   async function checkReminders() {
+    if (stopped || checkingReminders) return;
+    const data = storage.snapshot();
+    if (!data.settings.notifications || !Notification.isSupported()) return;
+    const due = dueReminders(data.tasks, Date.now());
+    if (!due.length) {
+      scheduleReminders();
+      return;
+    }
+    checkingReminders = true;
+    let retryDelay = 1;
     try {
-      if (!dueReminders(storage.snapshot().tasks, Date.now()).length) { scheduleReminders(); return; }
-      let messages: string[] = [];
-      const data = await storage.transact((draft) => {
-        const due = dueReminders(draft.tasks, Date.now());
-        messages = due.map((task) => task.title);
-        for (const task of due) task.reminderFiredAt = task.reminderAt;
+      const shown = await new Promise<boolean>((resolve) => {
+        const notice = new Notification({
+          title:
+            due.length === 1
+              ? "Island · lembrete"
+              : `Island · ${due.length} lembretes`,
+          body: due
+            .slice(0, 3)
+            .map((task) => task.title)
+            .join("\n"),
+        });
+        const timeout = setTimeout(() => finish(false), 5000);
+        function finish(ok: boolean) {
+          clearTimeout(timeout);
+          notice.removeAllListeners();
+          resolve(ok);
+        }
+        notice.once("show", () => finish(true));
+        notice.once("failed", () => finish(false));
+        try {
+          notice.show();
+        } catch {
+          finish(false);
+        }
       });
-      publish(data);
-      if (messages.length && data.settings.notifications && Notification.isSupported()) {
-        try { new Notification({ title: messages.length === 1 ? "Island · lembrete" : `Island · ${messages.length} lembretes`, body: messages.slice(0, 3).join("\n") }).show(); }
-        catch { window.webContents.send(C.error, "Há tarefas com lembretes vencidos. Confira Tarefas."); }
+      if (stopped) return;
+      if (!shown) {
+        retryDelay = 30000;
+        if (!window.isDestroyed())
+          window.webContents.send(
+            C.error,
+            "Há tarefas com lembretes vencidos. Confira Tarefas.",
+          );
+        return;
       }
-    } catch (error) { report(error); if (!stopped) reminderTimer = setTimeout(() => void checkReminders(), 5000); }
+      const sent = new Map(due.map((task) => [task.id, task.reminderAt]));
+      // shortcut: a crash or write failure after the toast can repeat it; use durable delivery IDs if the OS exposes them.
+      publish(
+        await storage.transact((draft) => {
+          for (const task of draft.tasks) {
+            if (sent.has(task.id) && sent.get(task.id) === task.reminderAt)
+              task.reminderFiredAt = task.reminderAt;
+          }
+        }),
+      );
+    } catch (error) {
+      retryDelay = 30000;
+      report(error);
+    } finally {
+      checkingReminders = false;
+      scheduleReminders(retryDelay);
+    }
   }
   function handle(
     channel: string,
@@ -140,7 +201,8 @@ export async function setupProductivity(
       try {
         return await fn(value);
       } catch (error) {
-        if (channel === C.settings && error instanceof SearchShortcutConflict) throw new Error(error.message, { cause: error });
+        if (channel === C.settings && error instanceof SearchShortcutConflict)
+          throw new Error(error.message, { cause: error });
         console.error(channel, error);
         throw new Error(
           "Operação não concluída. Verifique os campos e tente novamente.",
@@ -157,12 +219,31 @@ export async function setupProductivity(
     if (warning) window.webContents.send(C.error, warning);
     return storage.snapshot();
   });
+  handle(C.taskSetDone, async (value) => {
+    const { id, done } = z
+      .strictObject({ id: z.string().uuid(), done: z.boolean() })
+      .parse(value);
+    await change((data) => {
+      const task = data.tasks.find((item) => item.id === id);
+      if (!task) throw new Error("Tarefa não existe");
+      task.done = done;
+    });
+  });
   handle(C.taskSave, async (value) => {
-    const task = TaskSchema.parse(value);
+    const task = TaskSchema.omit({ done: true, reminderFiredAt: true }).parse(
+      value,
+    );
     await change((data) => {
       const index = data.tasks.findIndex((t) => t.id === task.id);
       const previous = data.tasks[index];
-      const saved = { ...task, reminderFiredAt: previous?.reminderAt === task.reminderAt ? previous?.reminderFiredAt : undefined };
+      const saved = {
+        ...task,
+        done: previous?.done ?? false,
+        reminderFiredAt:
+          previous?.reminderAt === task.reminderAt
+            ? previous?.reminderFiredAt
+            : undefined,
+      };
       if (index < 0) data.tasks.push(saved);
       else data.tasks[index] = saved;
     });
@@ -202,8 +283,12 @@ export async function setupProductivity(
   });
   handle(C.settings, async (value) => {
     const settings = SettingsSchema.parse(value);
-    const commit = () => change((data) => { data.settings = settings; });
-    if (saveSettings) await saveSettings(settings, commit); else await commit();
+    const commit = () =>
+      change((data) => {
+        data.settings = settings;
+      });
+    if (saveSettings) await saveSettings(settings, commit);
+    else await commit();
   });
   handle(C.openApp, async (value) => {
     const id = AppIdSchema.parse(value);
@@ -283,6 +368,7 @@ export async function setupProductivity(
       for (const channel of [
         C.get,
         C.taskSave,
+        C.taskSetDone,
         C.taskDelete,
         C.noteCreate,
         C.noteSave,

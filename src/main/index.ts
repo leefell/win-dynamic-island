@@ -28,7 +28,8 @@ import {
   type IslandState,
 } from "../shared/island";
 let window: BrowserWindow | undefined;
-let captureWindow: BrowserWindow | undefined;
+let rendererReady = false;
+let capturePending = false;
 let tray: Tray | undefined;
 let search: SearchController | undefined;
 let searchOrigin: { expanded: boolean; visible: boolean } | null = null;
@@ -42,7 +43,6 @@ let state: IslandState = { edge: "top", expanded: false };
 const devUrl = process.env.ELECTRON_RENDERER_URL;
 const page = join(__dirname, "../renderer/index.html");
 const trustedUrl = devUrl ? new URL(devUrl).href : pathToFileURL(page).href;
-const captureUrl = trustedUrl + "#capture";
 const labels: Record<Edge, string> = {
   top: "Em cima",
   right: "À direita",
@@ -51,25 +51,19 @@ const labels: Record<Edge, string> = {
 };
 function trusted(event: IpcMainInvokeEvent | IpcMainEvent) {
   return (
-    [window, captureWindow].some((candidate) => !!candidate && !candidate.isDestroyed() && event.sender === candidate.webContents && event.senderFrame === candidate.webContents.mainFrame && event.senderFrame.url === (candidate === captureWindow ? captureUrl : trustedUrl))
+    !!window &&
+    !window.isDestroyed() &&
+    event.sender === window.webContents &&
+    event.senderFrame === window.webContents.mainFrame &&
+    event.senderFrame.url === trustedUrl
   );
 }
-async function openCapture() {
-  if (!captureWindow || captureWindow.isDestroyed()) {
-    captureWindow = new BrowserWindow({
-      width: 480, height: 340, title: "Island · Captura rápida", resizable: false,
-      maximizable: false, minimizable: false, alwaysOnTop: true, show: false,
-      backgroundColor: "#0a0a0a", autoHideMenuBar: true,
-      webPreferences: { preload: join(__dirname, "../preload/index.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, devTools: !app.isPackaged },
-    });
-    captureWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    captureWindow.webContents.on("will-navigate", (event) => event.preventDefault());
-    captureWindow.webContents.on("will-attach-webview", (event) => event.preventDefault());
-    captureWindow.on("close", (event) => { if (!quitting) { event.preventDefault(); captureWindow?.hide(); } });
-    if (devUrl) await captureWindow.loadURL(captureUrl);
-    else await captureWindow.loadFile(page, { hash: "capture" });
-  }
-  captureWindow.show(); captureWindow.focus();
+function openCapture() {
+  if (!window || window.isDestroyed() || quitting || closingStorage) return;
+  searchOrigin = null;
+  update({ ...state, expanded: true }, true);
+  if (rendererReady) window.webContents.send(C.captureShow);
+  else capturePending = true;
 }
 function reposition() {
   cancelAnimation?.();
@@ -105,8 +99,11 @@ function refreshTray() {
   tray?.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Mostrar Island", click: show },
-      { label: `Buscar em tudo · ${search?.status().state === "active" ? search.status().accelerator : "menu"}`, click: () => search?.open() },
-      { label: "Captura rápida · Ctrl+Shift+Espaço", click: () => void openCapture().catch(console.error) },
+      {
+        label: `Buscar em tudo · ${search?.status().state === "active" ? search.status().accelerator : "menu"}`,
+        click: () => search?.open(),
+      },
+      { label: "Captura rápida · Ctrl+Shift+Espaço", click: openCapture },
       {
         label: "Orientação",
         submenu: EDGES.map((edge) => ({
@@ -185,7 +182,9 @@ async function createWindow() {
   );
   window.webContents.session.setPermissionCheckHandler(() => false);
   window.webContents.on("render-process-gone", (_event, details) => {
-    search?.rendererGone(); searchOrigin = null;
+    rendererReady = false;
+    search?.rendererGone();
+    searchOrigin = null;
     console.error("Renderer encerrado:", details.reason);
     if (quitting || closingStorage) return;
     window?.setIgnoreMouseEvents(false);
@@ -224,31 +223,85 @@ async function createWindow() {
     }
   });
   window.once("ready-to-show", show);
-  search = new SearchController(globalShortcut, () => {
-    if (!window || window.isDestroyed() || quitting || closingStorage) return;
-    searchOrigin ??= { expanded: state.expanded, visible: window.isVisible() };
-    update({ ...state, expanded: true }, true);
-  }, (token) => { if (window && !window.isDestroyed()) window.webContents.send(SEARCH.open, token); });
-  window.webContents.on("did-start-loading", () => search?.rendererGone());
+  search = new SearchController(
+    globalShortcut,
+    () => {
+      if (!window || window.isDestroyed() || quitting || closingStorage) return;
+      searchOrigin ??= {
+        expanded: state.expanded,
+        visible: window.isVisible(),
+      };
+      update({ ...state, expanded: true }, true);
+    },
+    (token) => {
+      if (window && !window.isDestroyed())
+        window.webContents.send(SEARCH.open, token);
+    },
+  );
+  window.webContents.on("did-start-loading", () => {
+    rendererReady = false;
+    search?.rendererGone();
+  });
 
   let searchStarted = false;
-  productivity = await setupProductivity(window, trusted, (settings) => {
-    if (!searchStarted) { searchStarted = true; search?.start(settings.searchEnabled, settings.searchAccelerator); }
-    if (state.edge !== settings.edge) update({ ...state, edge: settings.edge });
-  }, async (settings, commit) => { await search!.configure(settings.searchEnabled, settings.searchAccelerator, commit); refreshTray(); });
-  const mainTrusted = (event: IpcMainInvokeEvent) => trusted(event) && event.sender === window?.webContents;
-  ipcMain.handle(SEARCH.request, (event) => { if (!mainTrusted(event)) throw new Error("Emissor inválido"); search?.open(); });
-  ipcMain.handle(SEARCH.ready, (event) => { if (!mainTrusted(event)) throw new Error("Emissor inválido"); search?.rendererReady(); });
-  ipcMain.handle(SEARCH.status, (event) => { if (!mainTrusted(event)) throw new Error("Emissor inválido"); return search?.status(); });
-  ipcMain.handle(SEARCH.close, (event, restore: unknown) => {
-    if (!mainTrusted(event) || typeof restore !== "boolean") throw new Error("Emissor inválido");
-    const origin = searchOrigin; searchOrigin = null;
-    if (restore && origin) { update({ ...state, expanded: origin.expanded }); if (!origin.visible) window?.hide(); }
+  productivity = await setupProductivity(
+    window,
+    trusted,
+    (settings) => {
+      if (!searchStarted) {
+        searchStarted = true;
+        search?.start(settings.searchEnabled, settings.searchAccelerator);
+      }
+      if (state.edge !== settings.edge)
+        update({ ...state, edge: settings.edge });
+    },
+    async (settings, commit) => {
+      await search!.configure(
+        settings.searchEnabled,
+        settings.searchAccelerator,
+        commit,
+      );
+      refreshTray();
+    },
+  );
+  ipcMain.handle(SEARCH.request, (event) => {
+    if (!trusted(event)) throw new Error("Emissor inválido");
+    search?.open();
   });
-  ipcMain.handle(C.captureOpen, async (event) => { if (!trusted(event)) throw new Error("Emissor inválido"); await openCapture(); });
-  ipcMain.handle(C.captureHide, (event) => { if (!trusted(event)) throw new Error("Emissor inválido"); captureWindow?.hide(); });
-  if (!globalShortcut.register("CommandOrControl+Shift+Space", () => void openCapture().catch(console.error))) {
-    window.webContents.once("did-finish-load", () => window?.webContents.send(C.error, "O atalho Ctrl+Shift+Espaço está em uso. Use Captura rápida pelo menu da bandeja."));
+  ipcMain.handle(CHANNEL.ready, (event) => {
+    if (!trusted(event)) throw new Error("Emissor inválido");
+    rendererReady = true;
+    search?.rendererReady();
+    if (capturePending) {
+      capturePending = false;
+      openCapture();
+    }
+  });
+  ipcMain.handle(SEARCH.status, (event) => {
+    if (!trusted(event)) throw new Error("Emissor inválido");
+    return search?.status();
+  });
+  ipcMain.handle(SEARCH.close, (event, restore: unknown) => {
+    if (!trusted(event) || typeof restore !== "boolean")
+      throw new Error("Emissor inválido");
+    const origin = searchOrigin;
+    searchOrigin = null;
+    if (restore && origin) {
+      update({ ...state, expanded: origin.expanded });
+      if (!origin.visible) window?.hide();
+    }
+  });
+  ipcMain.handle(C.captureOpen, (event) => {
+    if (!trusted(event)) throw new Error("Emissor inválido");
+    openCapture();
+  });
+  if (!globalShortcut.register("CommandOrControl+Shift+Space", openCapture)) {
+    window.webContents.once("did-finish-load", () =>
+      window?.webContents.send(
+        C.error,
+        "O atalho Ctrl+Shift+Espaço está em uso. Use Captura rápida pelo menu da bandeja.",
+      ),
+    );
   }
   ipcMain.handle(CHANNEL.get, (event) => {
     if (!trusted(event)) throw new Error("Emissor inválido");
@@ -258,7 +311,7 @@ async function createWindow() {
     if (!trusted(event) || !isEdge(value))
       throw new Error("Orientação inválida");
     if (productivity) await productivity.setEdge(value);
-    update({ ...state, edge: value });
+    else update({ ...state, edge: value });
   });
   ipcMain.handle(CHANNEL.expand, (event, value: unknown) => {
     if (!trusted(event) || typeof value !== "boolean")
@@ -310,7 +363,7 @@ app.on("before-quit", (event) => {
           closingStorage = false;
           console.error(error);
           window?.webContents.send(
-            "data:error",
+            C.error,
             "Não foi possível confirmar o salvamento das notas. Salve suas alterações e tente encerrar novamente.",
           );
           window?.show();
@@ -323,10 +376,16 @@ app.on("before-quit", (event) => {
   quitting = true;
   tray?.destroy();
   search?.close();
-  for (const channel of [SEARCH.request, SEARCH.ready, SEARCH.status, SEARCH.close]) ipcMain.removeHandler(channel);
+  for (const channel of [SEARCH.request, SEARCH.status, SEARCH.close])
+    ipcMain.removeHandler(channel);
   globalShortcut.unregisterAll();
-  for (const channel of [C.captureOpen, C.captureHide]) ipcMain.removeHandler(channel);
-  for (const channel of [CHANNEL.get, CHANNEL.edge, CHANNEL.expand])
+  ipcMain.removeHandler(C.captureOpen);
+  for (const channel of [
+    CHANNEL.ready,
+    CHANNEL.get,
+    CHANNEL.edge,
+    CHANNEL.expand,
+  ])
     ipcMain.removeHandler(channel);
   ipcMain.removeAllListeners(CHANNEL.pointer);
   ipcMain.removeAllListeners(CHANNEL.motion);

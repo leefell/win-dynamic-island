@@ -19,9 +19,7 @@ export function HubView({ tab, expanded }: { tab: HubTab; expanded: boolean }) {
   const [dragging, setDragging] = useState(false);
   const refresh = useCallback(async () => {
     if (tab === "notifications")
-      setNotices(
-        await window.desktopAPI.hubCommand("notifications"),
-      );
+      setNotices(await window.desktopAPI.hubCommand("notifications"));
     else if (tab === "spotify")
       setMedia(await window.desktopAPI.hubCommand("spotify"));
     else setState(await window.desktopAPI.hubRead());

@@ -13,8 +13,12 @@ export function Preferences({
 }) {
   const [draft, setDraft] = useState(settings);
   const [saved, setSaved] = useState("");
-  const [shortcutStatus, setShortcutStatus] = useState<SearchStatus | null>(null);
-  useEffect(() => { void window.desktopAPI.searchStatus().then(setShortcutStatus); }, [settings]);
+  const [shortcutStatus, setShortcutStatus] = useState<SearchStatus | null>(
+    null,
+  );
+  useEffect(() => {
+    void window.desktopAPI.searchStatus().then(setShortcutStatus);
+  }, [settings]);
   const dirty = useRef(new Set<keyof Settings>());
   const latestDraft = useRef(draft);
   latestDraft.current = draft;
@@ -67,9 +71,31 @@ export function Preferences({
         Animações
       </label>
       <h2>Busca pelo Windows</h2>
-      <label><input type="checkbox" checked={draft.searchEnabled} onChange={(e) => change("searchEnabled", e.target.checked)} />Atalho global ativo</label>
-      <label>Combinação<input aria-label="Atalho global de busca" value={draft.searchAccelerator} onChange={(e) => change("searchAccelerator", e.target.value)} placeholder="Ctrl+Shift+K" /></label>
-      <p className="helper" role="status">{shortcutStatus?.state === "active" ? `Ativo: ${shortcutStatus.accelerator}` : shortcutStatus?.state === "disabled" ? "Atalho desativado. Use o botão ou a bandeja." : "Atalho indisponível ou em uso. Use o botão ou a bandeja."} Ctrl+K continua local. Use Ctrl ou Alt com uma letra ou número.</p>
+      <label>
+        <input
+          type="checkbox"
+          checked={draft.searchEnabled}
+          onChange={(e) => change("searchEnabled", e.target.checked)}
+        />
+        Atalho global ativo
+      </label>
+      <label>
+        Combinação
+        <input
+          aria-label="Atalho global de busca"
+          value={draft.searchAccelerator}
+          onChange={(e) => change("searchAccelerator", e.target.value)}
+          placeholder="Ctrl+Shift+K"
+        />
+      </label>
+      <p className="helper" role="status">
+        {shortcutStatus?.state === "active"
+          ? `Ativo: ${shortcutStatus.accelerator}`
+          : shortcutStatus?.state === "disabled"
+            ? "Atalho desativado. Use o botão ou a bandeja."
+            : "Atalho indisponível ou em uso. Use o botão ou a bandeja."}{" "}
+        Ctrl+K continua local. Use Ctrl ou Alt com uma letra ou número.
+      </p>
       <h2>Pomodoro · minutos</h2>
       <div className="duration-fields">
         {(

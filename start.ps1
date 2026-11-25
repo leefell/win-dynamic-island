@@ -7,11 +7,15 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 }
 $nodeVersion = & node --version
 $major = $nodeVersion.TrimStart('v').Split('.')[0]
-if ($major -ne '24') { throw 'Este projeto requer Node.js 24.' }
+if ($major -ne '24') {
+  throw 'Este projeto requer Node.js 24.'
+}
 
 if (-not (Test-Path -LiteralPath 'node_modules/.bin/electron-vite.cmd')) {
   & npx --yes pnpm@12.21.0 install --frozen-lockfile
-  if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar as dependências do projeto.' }
+  if ($LASTEXITCODE -ne 0) {
+    throw 'Falha ao preparar as dependências do projeto.'
+  }
 }
 $electron = & node -p "require('electron')"
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $electron)) {
@@ -30,7 +34,9 @@ if ($running.Count -gt 0) {
   $deadline = (Get-Date).AddSeconds(20)
   do {
     $alive = @($running | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })
-    if ($alive.Count -eq 0) { break }
+    if ($alive.Count -eq 0) {
+      break
+    }
     Start-Sleep -Milliseconds 200
   } while ((Get-Date) -lt $deadline)
   if ($alive.Count -gt 0) {
@@ -40,7 +46,9 @@ if ($running.Count -gt 0) {
 
 Write-Host 'Compilando o preview nativo...'
 & "$PSScriptRoot/node_modules/.bin/electron-vite.cmd" build
-if ($LASTEXITCODE -ne 0) { throw 'O build falhou. O preview não foi iniciado.' }
+if ($LASTEXITCODE -ne 0) {
+  throw 'O build falhou. O preview não foi iniciado.'
+}
 
 New-Item -ItemType Directory -Path "$PSScriptRoot/artifacts" -Force | Out-Null
 Start-Process -FilePath $electron -ArgumentList '.' -WorkingDirectory $PSScriptRoot -WindowStyle Hidden `

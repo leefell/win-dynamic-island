@@ -13,18 +13,30 @@ ipcRenderer.on(C.flush, (_event, token: string) => {
 const api: DesktopAPI = {
   flushNotes: () => flushNotes(),
   requestSearch: () => ipcRenderer.invoke(SEARCH.request),
-  searchReady: () => ipcRenderer.invoke(SEARCH.ready),
+  rendererReady: () => ipcRenderer.invoke(CHANNEL.ready),
   closeSearch: (restore) => ipcRenderer.invoke(SEARCH.close, restore),
   searchStatus: () => ipcRenderer.invoke(SEARCH.status),
-  onSearch: (callback) => { const listener = (_event: Electron.IpcRendererEvent, token: string) => callback(token); ipcRenderer.on(SEARCH.open, listener); return () => ipcRenderer.removeListener(SEARCH.open, listener); },
+  onSearch: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, token: string) =>
+      callback(token);
+    ipcRenderer.on(SEARCH.open, listener);
+    return () => ipcRenderer.removeListener(SEARCH.open, listener);
+  },
   saveShortcut: (value) => ipcRenderer.invoke(C.shortcutSave, value),
   deleteShortcut: (id) => ipcRenderer.invoke(C.shortcutDelete, id),
   pickShortcutApp: () => ipcRenderer.invoke(C.shortcutPick),
   openShortcut: (id) => ipcRenderer.invoke(C.shortcutOpen, id),
   capture: (value) => ipcRenderer.invoke(C.capture, value),
   openCapture: () => ipcRenderer.invoke(C.captureOpen),
-  hideCapture: () => ipcRenderer.invoke(C.captureHide),
-  connectCalendar: (provider) => ipcRenderer.invoke(C.calendarConnect, provider),
+  onCapture: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on(C.captureShow, listener);
+    return () => {
+      ipcRenderer.removeListener(C.captureShow, listener);
+    };
+  },
+  connectCalendar: (provider) =>
+    ipcRenderer.invoke(C.calendarConnect, provider),
   calendarStatus: () => ipcRenderer.invoke(C.calendarStatus),
   cancelCalendarConnect: () => ipcRenderer.invoke(C.calendarCancel),
   refreshCalendar: () => ipcRenderer.invoke(C.calendarRefresh),
@@ -44,6 +56,7 @@ const api: DesktopAPI = {
     };
   },
   getData: () => ipcRenderer.invoke(C.get),
+  setTaskDone: (id, done) => ipcRenderer.invoke(C.taskSetDone, { id, done }),
   saveTask: (value) => ipcRenderer.invoke(C.taskSave, value),
   deleteTask: (id) => ipcRenderer.invoke(C.taskDelete, id),
   createNote: () => ipcRenderer.invoke(C.noteCreate),

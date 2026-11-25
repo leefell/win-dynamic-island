@@ -6,6 +6,7 @@ import type { BrowserWindow, IpcMainInvokeEvent } from "electron";
 import { setupProductivity } from "../src/main/productivity";
 import { Storage } from "../src/main/storage";
 import { PRODUCTIVITY as C } from "../src/shared/channels";
+import type { Data } from "../src/shared/productivity";
 const mocks = vi.hoisted(() => ({
   directory: "",
   handlers: new Map<
@@ -15,29 +16,37 @@ const mocks = vi.hoisted(() => ({
   listeners: new Map<string, (...args: unknown[]) => void>(),
   shellOpen: vi.fn(async () => ""),
   exec: vi.fn(),
-  quitSend: vi.fn(),
   acknowledge: true,
+  notificationsSupported: false,
+  showNotification: vi.fn(),
 }));
-vi.mock("electron", () => ({
-  app: { getPath: () => mocks.directory },
-  ipcMain: {
-    handle: (
-      name: string,
-      handler: (event: unknown, value?: unknown) => Promise<unknown>,
-    ) => mocks.handlers.set(name, handler),
-    removeHandler: (name: string) => mocks.handlers.delete(name),
-    on: (name: string, handler: (...args: unknown[]) => void) =>
-      mocks.listeners.set(name, handler),
-    removeListener: (name: string) => mocks.listeners.delete(name),
-  },
-  Notification: class {
-    static isSupported() {
-      return false;
-    }
-  },
-  powerMonitor: { on: vi.fn(), removeListener: vi.fn() },
-  shell: { openExternal: mocks.shellOpen, openPath: mocks.shellOpen },
-}));
+vi.mock("electron", async () => {
+  const { EventEmitter } = await import("node:events");
+  return {
+    app: { getPath: () => mocks.directory },
+    ipcMain: {
+      handle: (
+        name: string,
+        handler: (event: unknown, value?: unknown) => Promise<unknown>,
+      ) => mocks.handlers.set(name, handler),
+      removeHandler: (name: string) => mocks.handlers.delete(name),
+      on: (name: string, handler: (...args: unknown[]) => void) =>
+        mocks.listeners.set(name, handler),
+      removeListener: (name: string) => mocks.listeners.delete(name),
+    },
+    Notification: class extends EventEmitter {
+      static isSupported() {
+        return mocks.notificationsSupported;
+      }
+      show() {
+        mocks.showNotification();
+        this.emit("show");
+      }
+    },
+    powerMonitor: { on: vi.fn(), removeListener: vi.fn() },
+    shell: { openExternal: mocks.shellOpen, openPath: mocks.shellOpen },
+  };
+});
 vi.mock("node:child_process", () => ({ execFile: mocks.exec }));
 const event = { allowed: true };
 const window = {
@@ -77,8 +86,11 @@ describe("Operações e segurança", () => {
   });
   it("cria, edita, conclui e exclui tarefa", async () => {
     const id = crypto.randomUUID();
-    await call(C.taskSave, { id, title: "Teste", done: false });
-    await call(C.taskSave, { id, title: "Editada", done: true });
+    await call(C.taskSave, { id, title: "Teste" });
+    await Promise.all([
+      call(C.taskSetDone, { id, done: true }),
+      call(C.taskSave, { id, title: "Editada" }),
+    ]);
     const storage = new Storage(join(mocks.directory, "productivity-v1.json"));
     await storage.load();
     expect(storage.snapshot().tasks[0]).toEqual({
@@ -89,6 +101,33 @@ describe("Operações e segurança", () => {
     await call(C.taskDelete, id);
     await storage.load();
     expect(storage.snapshot().tasks).toEqual([]);
+  });
+  it("mantém lembretes vencidos pendentes até reativar as notificações", async () => {
+    const id = crypto.randomUUID();
+    const reminderAt = Date.now() - 1000;
+    const settings = ((await call(C.get)) as Data).settings;
+    mocks.notificationsSupported = true;
+    try {
+      await call(C.settings, { ...settings, notifications: false });
+      await call(C.taskSave, { id, title: "Prazo", reminderAt });
+      const pending = (await call(C.get)) as Data;
+      expect(
+        pending.tasks.find((task) => task.id === id)?.reminderFiredAt,
+      ).toBeUndefined();
+      expect(mocks.showNotification).not.toHaveBeenCalled();
+      await call(C.settings, settings);
+      await vi.waitFor(async () => {
+        const current = (await call(C.get)) as Data;
+        expect(
+          current.tasks.find((task) => task.id === id)?.reminderFiredAt,
+        ).toBe(reminderAt);
+      });
+      expect(mocks.showNotification).toHaveBeenCalledTimes(1);
+    } finally {
+      mocks.notificationsSupported = false;
+      await call(C.taskDelete, id);
+      await call(C.settings, settings);
+    }
   });
   it("salva notas e não recria uma nota excluída por gravação atrasada", async () => {
     const id = await call(C.noteCreate);
@@ -113,7 +152,7 @@ describe("Operações e segurança", () => {
   });
   it("drains accepted writes if the renderer crashes while quit is waiting for notes", async () => {
     const id = crypto.randomUUID();
-    const saving = call(C.taskSave, { id, title: "Before crash", done: false });
+    const saving = call(C.taskSave, { id, title: "Before crash" });
     mocks.acknowledge = false;
     const closing = service.close();
     expect(mocks.listeners.has(C.flushed)).toBe(true);

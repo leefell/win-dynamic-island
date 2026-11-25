@@ -58,7 +58,8 @@ vi.mock("electron", () => ({
     setAppUserModelId: vi.fn(),
     requestSingleInstanceLock: () => true,
     whenReady: () => Promise.resolve(),
-    on: (name: string, fn: (...args: unknown[]) => unknown) => mock.appEvents.set(name, fn),
+    on: (name: string, fn: (...args: unknown[]) => unknown) =>
+      mock.appEvents.set(name, fn),
     quit: mock.quit,
     isPackaged: false,
   },
@@ -161,6 +162,16 @@ describe("IPC e janela da ilha", () => {
     mock.windowEvents.get("blur")!();
     expect(invoke("island:get")).toEqual({ edge: "right", expanded: false });
   });
+  it("abre a captura na mesma ilha quando o renderer está pronto", () => {
+    mock.contents.send.mockClear();
+    invoke("capture:open");
+    expect(invoke("island:get")).toEqual({ edge: "right", expanded: true });
+    expect(mock.contents.send).not.toHaveBeenCalledWith("capture:show");
+    invoke("island:ready");
+    expect(mock.contents.send).toHaveBeenCalledWith("capture:show");
+    expect(mock.options).toHaveLength(1);
+    mock.windowEvents.get("blur")!();
+  });
   it("encaminha cliques transparentes somente para argumentos válidos", () => {
     mock.events.get("island:pointer")!(event(), false);
     expect(mock.win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, {
@@ -196,7 +207,11 @@ describe("IPC e janela da ilha", () => {
     const count = mock.quit.mock.calls.length;
     mock.appEvents.get("second-instance")!({}, ["electron", "."]);
     expect(mock.quit).toHaveBeenCalledTimes(count);
-    mock.appEvents.get("second-instance")!({}, ["electron", ".", "--island-quit"]);
+    mock.appEvents.get("second-instance")!({}, [
+      "electron",
+      ".",
+      "--island-quit",
+    ]);
     expect(mock.quit).toHaveBeenCalledTimes(count + 1);
   });
 });
