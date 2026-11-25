@@ -1,6 +1,6 @@
 {
   "name": "desktop-island",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "private": true,
   "description": "Uma ilha de produtividade para Windows",
   "main": "out/main/index.js",
