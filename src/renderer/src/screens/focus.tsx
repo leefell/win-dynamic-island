@@ -19,6 +19,9 @@ export function Focus({
   const [minutes, setMinutes] = useState(25);
   const [mode, setMode] = useState<"timer" | "pomodoro">("timer");
   const timer = data.timer;
+  const task = data.tasks.find(
+    (task) => task.id === timer.taskId && !task.done,
+  );
   const act = (command: TimerCommand) =>
     void run(window.desktopAPI.timer(command));
   const active = timer.status === "running" || timer.status === "paused";
@@ -34,20 +37,23 @@ export function Focus({
             : "Seu tempo"}
         </span>
       </div>
-      <div className="segmented">
-        <GlassButton
-          aria-pressed={mode === "timer"}
-          onClick={() => setMode("timer")}
-        >
-          Timer
-        </GlassButton>
-        <GlassButton
-          aria-pressed={mode === "pomodoro"}
-          onClick={() => setMode("pomodoro")}
-        >
-          Pomodoro
-        </GlassButton>
-      </div>
+      {!active && !task && (
+        <div className="segmented">
+          <GlassButton
+            aria-pressed={mode === "timer"}
+            onClick={() => setMode("timer")}
+          >
+            Timer
+          </GlassButton>
+          <GlassButton
+            aria-pressed={mode === "pomodoro"}
+            onClick={() => setMode("pomodoro")}
+          >
+            Pomodoro
+          </GlassButton>
+        </div>
+      )}
+      {task && <p className="focus-task">{task.title}</p>}
       <div className="timer-face">
         <span>
           {timer.mode === "pomodoro"
@@ -74,7 +80,7 @@ export function Focus({
           max={timer.durationMs}
         />
       </div>
-      {!active && (
+      {!active && !task && (
         <label className="field">
           {mode === "timer"
             ? "Duração em minutos"
@@ -97,7 +103,7 @@ export function Focus({
         </label>
       )}
       <div className="actions">
-        {!active && (
+        {!active && !task && (
           <GlassButton
             className="primary-action"
             emphasis
@@ -131,7 +137,7 @@ export function Focus({
         )}
         {timer.status !== "idle" && (
           <GlassButton onClick={() => act({ action: "reset" })}>
-            Reiniciar
+            Encerrar sessão
           </GlassButton>
         )}
         {timer.status === "completed" && timer.mode === "pomodoro" && (
@@ -140,7 +146,23 @@ export function Focus({
             emphasis
             onClick={() => act({ action: "next" })}
           >
-            Próxima etapa
+            {timer.phase === "focus" ? "Fazer uma pausa" : "Voltar ao foco"}
+          </GlassButton>
+        )}
+        {timer.status === "completed" &&
+          timer.mode === "pomodoro" &&
+          timer.phase === "focus" && (
+            <GlassButton onClick={() => act({ action: "continue" })}>
+              Continuar focando
+            </GlassButton>
+          )}
+        {task && timer.status === "completed" && (
+          <GlassButton
+            onClick={() =>
+              void run(window.desktopAPI.setTaskDone(task.id, true))
+            }
+          >
+            Concluir tarefa
           </GlassButton>
         )}
       </div>

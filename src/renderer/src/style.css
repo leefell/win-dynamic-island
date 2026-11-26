@@ -9,6 +9,27 @@
 .compact-mascot {
   flex: 0 0 auto;
 }
+.compact-activity {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-size: 11px;
+}
+.vertical .compact-activity {
+  writing-mode: vertical-rl;
+  min-height: 0;
+}
+.compact-button :is(time, .accent-dot, .compact-rule) {
+  flex-shrink: 0;
+}
+.focus-task {
+  color: var(--accent);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
 .island .panel {
   min-width: 320px;
 }

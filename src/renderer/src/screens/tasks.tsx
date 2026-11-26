@@ -8,10 +8,12 @@ export function Tasks({
   data,
   run,
   request,
+  onFocus,
 }: {
   data: Data;
   run: Run;
   request?: OpenRequest | null;
+  onFocus?: () => void;
 }) {
   const [title, setTitle] = useState("");
   const drafts = useRef<
@@ -261,6 +263,38 @@ export function Tasks({
                 </p>
               )}
               <div className="row-actions">
+                {!task.done && (
+                  <GlassButton
+                    aria-label={`Focar em ${task.title}`}
+                    disabled={
+                      deletingTasks.has(task.id) ||
+                      ((data.timer.status === "running" ||
+                        data.timer.status === "paused") &&
+                        data.timer.taskId !== task.id)
+                    }
+                    title="Iniciar uma sessão de foco nesta tarefa"
+                    onClick={async () => {
+                      if (
+                        data.timer.taskId === task.id &&
+                        data.timer.status !== "idle"
+                      ) {
+                        onFocus?.();
+                      } else if (
+                        await run(
+                          window.desktopAPI.timer({
+                            action: "start",
+                            mode: "pomodoro",
+                            seconds: data.settings.focusMinutes * 60,
+                            taskId: task.id,
+                          }),
+                        )
+                      )
+                        onFocus?.();
+                    }}
+                  >
+                    {data.timer.taskId === task.id ? "Ver foco" : "Focar"}
+                  </GlassButton>
+                )}
                 <GlassButton
                   aria-label={`Editar ${task.title}`}
                   disabled={deletingTasks.has(task.id)}

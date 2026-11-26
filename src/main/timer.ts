@@ -3,6 +3,7 @@ import {
   type Timer,
   type TimerCommand,
   type Settings,
+  type Task,
 } from "../shared/productivity";
 export function finishTimer(timer: Timer, now: number): Timer {
   if (timer.status !== "running" || remaining(timer, now) > 0) return timer;
@@ -21,9 +22,16 @@ export function commandTimer(
   command: TimerCommand,
   settings: Settings,
   now: number,
+  tasks: readonly Task[] = [],
 ): Timer {
   const timer = finishTimer(current, now);
   if (command.action === "start") {
+    if (command.taskId) {
+      if (!tasks.some((task) => task.id === command.taskId && !task.done))
+        throw new Error("Tarefa indisponível para foco");
+      if (timer.status === "running" || timer.status === "paused")
+        throw new Error("Encerre a sessão atual antes de iniciar outra tarefa");
+    }
     const durationMs =
       command.mode === "pomodoro"
         ? settings.focusMinutes * 60000
@@ -36,6 +44,7 @@ export function commandTimer(
       remainingMs: durationMs,
       endsAt: now + durationMs,
       sessions: 0,
+      taskId: command.taskId ?? null,
     };
   }
   if (command.action === "pause" && timer.status === "running")
@@ -45,6 +54,21 @@ export function commandTimer(
       remainingMs: remaining(timer, now),
       endsAt: null,
     };
+  if (
+    command.action === "continue" &&
+    timer.status === "completed" &&
+    timer.mode === "pomodoro"
+  ) {
+    const durationMs = settings.focusMinutes * 60000;
+    return {
+      ...timer,
+      phase: "focus",
+      status: "running",
+      durationMs,
+      remainingMs: durationMs,
+      endsAt: now + durationMs,
+    };
+  }
   if (command.action === "resume" && timer.status === "paused")
     return { ...timer, status: "running", endsAt: now + timer.remainingMs };
   if (command.action === "reset")
@@ -53,6 +77,7 @@ export function commandTimer(
       status: "idle",
       remainingMs: timer.durationMs,
       endsAt: null,
+      taskId: null,
     };
   if (
     command.action === "next" &&

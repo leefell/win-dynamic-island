@@ -102,6 +102,31 @@ describe("Operações e segurança", () => {
     await storage.load();
     expect(storage.snapshot().tasks).toEqual([]);
   });
+  it.each(["done", "delete"])(
+    "persiste foco vinculado e remove o vínculo ao %s sem perder o timer",
+    async (action) => {
+      const id = crypto.randomUUID();
+      await call(C.taskSave, { id, title: "Estudar" });
+      await call(C.timer, {
+        action: "start",
+        mode: "pomodoro",
+        seconds: 1,
+        taskId: id,
+      });
+      const disk = new Storage(join(mocks.directory, "productivity-v1.json"));
+      await disk.load();
+      expect(disk.snapshot().timer.taskId).toBe(id);
+      if (action === "done") await call(C.taskSetDone, { id, done: true });
+      else await call(C.taskDelete, id);
+      await disk.load();
+      expect(disk.snapshot().timer).toMatchObject({
+        taskId: null,
+        status: "running",
+      });
+      await call(C.timer, { action: "reset" });
+      await call(C.taskDelete, id);
+    },
+  );
   it("mantém lembretes vencidos pendentes até reativar as notificações", async () => {
     const id = crypto.randomUUID();
     const reminderAt = Date.now() - 1000;

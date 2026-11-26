@@ -46,6 +46,7 @@ export const TimerSchema = z
     remainingMs: z.number().int().min(0).max(86400000),
     endsAt: z.number().int().nonnegative().nullable(),
     sessions: z.number().int().nonnegative(),
+    taskId: z.string().uuid().nullable().optional(),
   })
   .strict()
   .refine(
@@ -100,9 +101,14 @@ export const TimerCommandSchema = z.discriminatedUnion("action", [
       action: z.literal("start"),
       mode: z.enum(["timer", "pomodoro"]),
       seconds: z.number().int().min(1).max(86400),
+      taskId: z.string().uuid().optional(),
     })
     .strict(),
-  z.object({ action: z.enum(["pause", "resume", "reset", "next"]) }).strict(),
+  z
+    .object({
+      action: z.enum(["pause", "resume", "reset", "next", "continue"]),
+    })
+    .strict(),
 ]);
 export type TimerCommand = z.infer<typeof TimerCommandSchema>;
 export const AppIdSchema = z.enum([

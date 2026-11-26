@@ -1,8 +1,8 @@
 import type { SearchStatus } from "../../shared/search";
 import { GlassButton } from "./glass-button";
 import { HubView, type HubTab } from "./hub";
-import { Mascot } from "./mascot";
 import { Companion } from "./companion";
+import { CompactActivity } from "./compact-activity";
 import { motion, MotionConfig } from "motion/react";
 import {
   StrictMode,
@@ -332,33 +332,15 @@ function App() {
         aria-label="Island"
       >
         {!state.expanded && (
-          <GlassButton
-            className="compact-button"
-            glassClassName="compact-button"
-            aria-label="Expandir Island"
-            onClick={() => void run(window.desktopAPI.setExpanded(true))}
-          >
-            <Mascot
-              size={29}
-              className="compact-mascot"
-              enabled={motionEnabled}
-            />
-            <span className="wordmark">island</span>
-            <span className="compact-rule" />
-            <time>
-              {timerActive ? formatTime(remaining(data.timer, now)) : time}
-            </time>
-            <span
-              className={timerActive ? "accent-dot timer-dot" : "accent-dot"}
-            />
-            {timerActive && (
-              <progress
-                className="compact-progress"
-                value={data.timer.durationMs - remaining(data.timer, now)}
-                max={data.timer.durationMs}
-              />
-            )}
-          </GlassButton>
+          <CompactActivity
+            data={data}
+            now={now}
+            motionEnabled={motionEnabled}
+            onOpen={(destination) => {
+              if (destination) setTab(destination);
+              void run(window.desktopAPI.setExpanded(true));
+            }}
+          />
         )}
         <div className="panel" inert={!state.expanded || searchOpen}>
           <header>
@@ -587,7 +569,12 @@ function App() {
                 <Focus data={data} run={run} now={now} />
               </div>
               <div hidden={tab !== "tasks"}>
-                <Tasks data={data} run={run} request={taskRequest} />
+                <Tasks
+                  data={data}
+                  run={run}
+                  request={taskRequest}
+                  onFocus={() => setTab("focus")}
+                />
               </div>
               <div hidden={tab !== "notes"}>
                 <Notes
