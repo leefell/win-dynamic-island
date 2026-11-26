@@ -23,6 +23,8 @@ const mock = vi.hoisted(() => {
   const win = {
     webContents: contents,
     setBounds: vi.fn(),
+    getBounds: vi.fn(),
+    setPosition: vi.fn(),
     setIgnoreMouseEvents: vi.fn(),
     setMenu: vi.fn(),
     show: vi.fn(),
@@ -43,6 +45,10 @@ const mock = vi.hoisted(() => {
     webEvents,
     appEvents,
     recovery: vi.fn(async () => ({ response: 0 })),
+    showErrorBox: vi.fn(),
+    exit: vi.fn(),
+    appPath: "",
+    packaged: false,
     frame,
     contents,
     win,
@@ -53,7 +59,7 @@ const mock = vi.hoisted(() => {
 });
 vi.mock("electron", () => ({
   globalShortcut: { register: vi.fn(() => true), unregisterAll: vi.fn() },
-  dialog: { showMessageBox: mock.recovery },
+  dialog: { showMessageBox: mock.recovery, showErrorBox: mock.showErrorBox },
   app: {
     setAppUserModelId: vi.fn(),
     requestSingleInstanceLock: () => true,
@@ -61,7 +67,11 @@ vi.mock("electron", () => ({
     on: (name: string, fn: (...args: unknown[]) => unknown) =>
       mock.appEvents.set(name, fn),
     quit: mock.quit,
-    isPackaged: false,
+    exit: mock.exit,
+    getAppPath: () => mock.appPath,
+    get isPackaged() {
+      return mock.packaged;
+    },
   },
   BrowserWindow: class {
     constructor(options: unknown) {
@@ -172,6 +182,17 @@ describe("IPC e janela da ilha", () => {
     expect(mock.options).toHaveLength(1);
     mock.windowEvents.get("blur")!();
   });
+  it("corrige a borda inferior quando o Windows impõe uma altura mínima", () => {
+    mock.win.getBounds.mockReturnValueOnce({
+      x: 760,
+      y: 1008,
+      width: 400,
+      height: 38,
+    });
+    invoke("island:edge", "bottom");
+    expect(mock.win.setPosition).toHaveBeenLastCalledWith(760, 1002);
+    invoke("island:edge", "right");
+  });
   it("encaminha cliques transparentes somente para argumentos válidos", () => {
     mock.events.get("island:pointer")!(event(), false);
     expect(mock.win.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true, {
@@ -180,6 +201,48 @@ describe("IPC e janela da ilha", () => {
     const count = mock.win.setIgnoreMouseEvents.mock.calls.length;
     mock.events.get("island:pointer")!(event(), "false");
     expect(mock.win.setIgnoreMouseEvents).toHaveBeenCalledTimes(count);
+  });
+  it("redimensiona na abertura e só ao fim de um recolhimento válido", () => {
+    const motion = mock.events.get("island:motion")!;
+    const collapsed = mock.events.get("island:collapsed")!;
+    vi.useFakeTimers();
+    try {
+      invoke("island:ready");
+      motion(event(), true);
+      mock.win.setBounds.mockClear();
+      invoke("island:expand", true);
+      expect(mock.win.setBounds).toHaveBeenCalledTimes(1);
+      invoke("island:expand", false);
+      const cancelled = mock.contents.send.mock.lastCall?.[2];
+      expect(typeof cancelled).toBe("number");
+      invoke("island:expand", true);
+      collapsed(event(), cancelled);
+      vi.advanceTimersByTime(500);
+      expect(mock.win.setBounds).toHaveBeenCalledTimes(1);
+
+      invoke("island:expand", false);
+      const current = mock.contents.send.mock.lastCall?.[2];
+      expect(current).not.toBe(cancelled);
+      collapsed({ ...event(), sender: {} }, current);
+      collapsed(event(), cancelled);
+      expect(mock.win.setBounds).toHaveBeenCalledTimes(1);
+      collapsed(event(), current);
+      expect(mock.win.setBounds).toHaveBeenCalledTimes(2);
+      expect(mock.win.setBounds).toHaveBeenLastCalledWith({
+        x: 1888,
+        y: 320,
+        width: 32,
+        height: 400,
+      });
+
+      invoke("island:expand", true);
+      invoke("island:expand", false);
+      vi.advanceTimersByTime(500);
+      expect(mock.win.setBounds).toHaveBeenCalledTimes(4);
+    } finally {
+      motion(event(), false);
+      vi.useRealTimers();
+    }
   });
   it("fechar oculta e menu de encerramento termina a aplicação", () => {
     const preventDefault = vi.fn();
@@ -213,5 +276,30 @@ describe("IPC e janela da ilha", () => {
       "--island-quit",
     ]);
     expect(mock.quit).toHaveBeenCalledTimes(count + 1);
+  });
+});
+
+describe("Inicialização do pacote portátil", () => {
+  it.each([
+    "\\\\storage.example\\users\\Island\\resources\\app",
+    "\\\\?\\UNC\\storage.example\\users\\Island\\resources\\app",
+  ])("avisa e encerra antes de criar a janela em %s", async (appPath) => {
+    const windowCount = mock.options.length;
+    mock.packaged = true;
+    mock.appPath = appPath;
+    mock.exit.mockClear();
+    mock.showErrorBox.mockClear();
+    try {
+      vi.resetModules();
+      await import("../src/main/index");
+      await vi.waitFor(() => expect(mock.exit).toHaveBeenCalledWith(1));
+      expect(mock.showErrorBox).toHaveBeenCalledWith(
+        "Island · Pasta de rede",
+        expect.stringContaining("%LOCALAPPDATA%"),
+      );
+      expect(mock.options).toHaveLength(windowCount);
+    } finally {
+      mock.packaged = false;
+    }
   });
 });

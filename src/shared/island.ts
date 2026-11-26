@@ -18,6 +18,7 @@ export const CHANNEL = {
   get: "island:get",
   edge: "island:edge",
   expand: "island:expand",
+  collapsed: "island:collapsed",
   pointer: "island:pointer",
   state: "island:state",
   motion: "island:motion",
@@ -27,10 +28,15 @@ export interface DesktopAPI extends ProductivityAPI, HubAPI, SearchAPI {
   rendererReady(): Promise<void>;
   setEdge(edge: Edge): Promise<void>;
   setExpanded(expanded: boolean): Promise<void>;
+  completeCollapse(token: number): void;
   setInteractive(interactive: boolean): void;
   setMotionEnabled(enabled: boolean): void;
-  onState(callback: (state: IslandState) => void): () => void;
+  onState(
+    callback: (state: IslandState, collapseToken?: number) => void,
+  ): () => void;
 }
+export const CAPSULE_LENGTH = 400;
+export const CAPSULE_DEPTH = 32;
 export function isEdge(value: unknown): value is Edge {
   return typeof value === "string" && EDGES.some((edge) => edge === value);
 }
@@ -38,11 +44,11 @@ export function position(area: Bounds, state: IslandState): Bounds {
   const vertical = state.edge === "left" || state.edge === "right";
   const width = Math.min(
     area.width,
-    state.expanded ? 650 : vertical ? 32 : 400,
+    state.expanded ? 650 : vertical ? CAPSULE_DEPTH : CAPSULE_LENGTH,
   );
   const height = Math.min(
     area.height,
-    state.expanded ? 460 : vertical ? 400 : 32,
+    state.expanded ? 460 : vertical ? CAPSULE_LENGTH : CAPSULE_DEPTH,
   );
   return {
     x:

@@ -3,11 +3,20 @@ import { GlassButton } from "./glass-button";
 import { HubView, type HubTab } from "./hub";
 import { Mascot } from "./mascot";
 import { Companion } from "./companion";
-import { motion, MotionConfig, useAnimate, stagger } from "motion/react";
-import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
+import { motion, MotionConfig } from "motion/react";
+import {
+  StrictMode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   EDGES,
+  CAPSULE_DEPTH,
+  CAPSULE_LENGTH,
   type DesktopAPI,
   type Edge,
   type IslandState,
@@ -103,7 +112,7 @@ function App() {
     [tab],
   );
   const [reduced, setReduced] = useState(false);
-  const [scope, animate] = useAnimate();
+  const collapseToken = useRef<number | undefined>(undefined);
   const motionEnabled = !reduced && (data?.settings.animations ?? true);
   const ready = data !== null;
   useEffect(() => {
@@ -116,23 +125,6 @@ function App() {
       }
     }
   }, [ready, data?.settings.searchEnabled, data?.settings.searchAccelerator]);
-  useEffect(() => {
-    if (!state.expanded || !ready || !scope.current) return;
-    const targets = scope.current.querySelectorAll(
-      ".panel > section:not([hidden]), .panel > div:not([hidden]) > .feature, .panel > header, .panel > nav",
-    );
-    if (!targets.length) return;
-    const playback = animate(
-      targets,
-      { opacity: [motionEnabled ? 0 : 1, 1], y: [motionEnabled ? 10 : 0, 0] },
-      {
-        duration: motionEnabled ? 0.26 : 0,
-        delay: motionEnabled ? stagger(0.035) : 0,
-        ease: [0.22, 1, 0.36, 1],
-      },
-    );
-    return () => playback.stop();
-  }, [tab, state.expanded, ready, motionEnabled, animate, scope]);
   const run = useCallback(async (operation: Promise<unknown>) => {
     try {
       await operation;
@@ -207,7 +199,10 @@ function App() {
     const sync = () => setReduced(media.matches);
     sync();
     media.addEventListener("change", sync);
-    const off = window.desktopAPI.onState(setState);
+    const off = window.desktopAPI.onState((next, token) => {
+      collapseToken.current = token;
+      setState(next);
+    });
     const offData = window.desktopAPI.onData(setData);
     const offError = window.desktopAPI.onError(setError);
     const offSearch = window.desktopAPI.onSearch((token) => {
@@ -242,14 +237,20 @@ function App() {
       if (event.key === "Escape" && !event.defaultPrevented)
         void run(window.desktopAPI.setExpanded(false));
     };
+    let interactive: boolean | undefined;
+    const setInteractive = (next: boolean) => {
+      if (next === interactive) return;
+      interactive = next;
+      window.desktopAPI.setInteractive(next);
+    };
     const pointer = (event: PointerEvent) =>
-      window.desktopAPI.setInteractive(
-        event.target instanceof Element &&
-          !!event.target.closest(".island, .companion, .search-overlay"),
+      setInteractive(
+        event.target instanceof Element && !!event.target.closest(".island"),
       );
-    const leave = () => window.desktopAPI.setInteractive(false);
+    const leave = () => setInteractive(false);
     window.addEventListener("keydown", key);
     window.addEventListener("pointermove", pointer);
+    window.addEventListener("pointerover", pointer);
     document.documentElement.addEventListener("pointerleave", leave);
     return () => {
       off();
@@ -260,6 +261,7 @@ function App() {
       media.removeEventListener("change", sync);
       window.removeEventListener("keydown", key);
       window.removeEventListener("pointermove", pointer);
+      window.removeEventListener("pointerover", pointer);
       document.documentElement.removeEventListener("pointerleave", leave);
     };
   }, [run]);
@@ -310,7 +312,22 @@ function App() {
             window.desktopAPI.shelfAdd(Array.from(event.dataTransfer.files)),
           );
         }}
-        ref={scope}
+        style={
+          {
+            "--capsule-length": `${CAPSULE_LENGTH}px`,
+            "--capsule-depth": `${CAPSULE_DEPTH}px`,
+          } as CSSProperties
+        }
+        onTransitionEnd={(event) => {
+          if (
+            event.target !== event.currentTarget ||
+            event.propertyName !== "clip-path" ||
+            state.expanded
+          )
+            return;
+          const token = collapseToken.current;
+          if (token !== undefined) window.desktopAPI.completeCollapse(token);
+        }}
         className={`island edge-${state.edge} ${state.expanded ? "expanded" : "compact"} ${vertical ? "vertical" : "horizontal"} ${reduced || data?.settings.animations === false ? "no-motion" : ""}`}
         aria-label="Island"
       >
@@ -343,7 +360,7 @@ function App() {
             )}
           </GlassButton>
         )}
-        <div className="panel" hidden={!state.expanded} inert={searchOpen}>
+        <div className="panel" inert={!state.expanded || searchOpen}>
           <header>
             <div className="brand">
               {state.expanded && <Companion enabled={motionEnabled} />}

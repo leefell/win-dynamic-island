@@ -16,7 +16,7 @@ Tarefas, notas e preferências ficam salvas neste computador.
 
 ## Como experimentar
 
-A versão atual é uma prévia para **Windows 10 ou 11 de 64 bits**. Com o ZIP portátil em mãos, extraia a pasta inteira e abra **Island.exe**. O aplicativo roda direto da pasta extraída, sem instalação.
+A versão atual é uma prévia para **Windows 10 ou 11 de 64 bits**. Extraia o ZIP inteiro em uma pasta local, como **%LOCALAPPDATA%\Island**, e abra **Island.exe**. Em computadores com Área de Trabalho redirecionada para a rede, use a pasta local para executar a Island.
 
 ## Como usar
 

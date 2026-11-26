@@ -47,3 +47,9 @@ O código do Marco 1 está entregue; a homologação nativa completa permanece p
 - O helper C# foi publicado para Windows x64 com o runtime .NET incluído. O preview foi reiniciado pelo fluxo normal de encerramento. O arquivo de log de erros ficou vazio após a abertura.
 - A preparação usada pelos dois pacotes instalou 33 dependências de produção na pasta de teste. A árvore veio sem links simbólicos e carregou `zod`, `ical.js` e `google-auth-library` a partir da pasta preparada.
 - Falta verificar a interação real com a captura nas quatro bordas e a entrega de lembretes pelo Windows. A autorização da central de notificações em paralelo com o Spotify depende de uma sessão com identidade de pacote. Nesta rodada, foram verificados o código compilado e a preparação de dependências, sem assinatura, instalação ou teste do pacote final.
+
+## Validação da animação da ilha
+
+- Tipos, lint, 108 testes e build Electron passaram no Windows.
+- No preview isolado, as quatro bordas mantiveram a ancoragem durante abertura, recolhimento e reabertura no meio da transição. A margem recortada ficou fora da área de interação do renderer. A altura mínima imposta pelo Windows exigiu correção de posição na borda inferior.
+- A passagem de cliques entre aplicativos e a taxa de quadros em outros PCs ainda precisam de validação manual.
