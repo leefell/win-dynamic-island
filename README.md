@@ -2,7 +2,7 @@
 
 A Island é um painel de produtividade para Windows que fica na borda da tela. Clique para abrir suas tarefas, notas e atalhos. Quando terminar, recolha o painel e volte ao que estava fazendo.
 
-![Painel da Island aberto na aba Meu dia](docs/images/preview.png)
+![Island aberta em Meu dia, com o mascote robô no cabeçalho](docs/images/preview.png)
 
 ## O que dá para fazer
 
@@ -16,12 +16,13 @@ Tarefas, notas e preferências ficam salvas neste computador.
 
 ## Como experimentar
 
-A versão atual é uma prévia para **Windows 10 ou 11 de 64 bits**. Com o ZIP portátil em mãos, extraia a pasta inteira e abra **Island.exe**. O aplicativo roda direto da pasta extraída, sem instalação.
+A versão atual é uma prévia para **Windows 10 ou 11 de 64 bits**. Extraia o ZIP inteiro em uma pasta local, como **%LOCALAPPDATA%\Island**, e abra **Island.exe**. Em computadores com Área de Trabalho redirecionada para a rede, use a pasta local para executar a Island.
 
 ## Como usar
 
 - **Clique na ilha** para abrir. Use o botão **−** ou **Esc** para recolher.
 - Em **Ajustes**, escolha a borda da tela em que a ilha vai ficar.
+- Clique no robô do cabeçalho para colocá-lo em descanso ou acordá-lo.
 - Pressione **Ctrl + Shift + K** para buscar de qualquer aplicativo enquanto a Island estiver aberta. Dentro do painel, use **Ctrl + K**.
 - Pressione **Ctrl + Shift + Espaço** para abrir a captura rápida e registrar uma tarefa ou nota.
 - Use o ícone da Island perto do relógio do Windows para mostrar, ocultar ou encerrar o aplicativo.

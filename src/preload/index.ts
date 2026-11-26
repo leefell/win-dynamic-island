@@ -78,13 +78,17 @@ const api: DesktopAPI = {
     return () => ipcRenderer.removeListener(C.error, listener);
   },
   getState: () => ipcRenderer.invoke(CHANNEL.get),
+  completeCollapse: (token) => ipcRenderer.send(CHANNEL.collapsed, token),
   setMotionEnabled: (enabled) => ipcRenderer.send(CHANNEL.motion, enabled),
   setEdge: (edge) => ipcRenderer.invoke(CHANNEL.edge, edge),
   setExpanded: (value) => ipcRenderer.invoke(CHANNEL.expand, value),
   setInteractive: (value) => ipcRenderer.send(CHANNEL.pointer, value),
   onState: (callback) => {
-    const listener = (_event: Electron.IpcRendererEvent, state: IslandState) =>
-      callback(state);
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      state: IslandState,
+      collapseToken?: number,
+    ) => callback(state, collapseToken);
     ipcRenderer.on(CHANNEL.state, listener);
     return () => ipcRenderer.removeListener(CHANNEL.state, listener);
   },

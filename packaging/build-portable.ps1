@@ -25,7 +25,7 @@ try {
   @'
 ISLAND - PREVIEW PARA WINDOWS X64
 
-1. Extraia TODO o ZIP para uma pasta no seu computador.
+1. Extraia TODO o ZIP em uma pasta local, como %LOCALAPPDATA%\Island.
 2. Abra Island.exe. Mantenha as outras pastas e arquivos junto do executável.
 3. Clique na ilha no topo da tela para abrir o painel.
 4. Para encerrar, use Encerrar Island no menu da bandeja do Windows.

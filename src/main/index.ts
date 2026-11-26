@@ -16,7 +16,6 @@ import {
 } from "electron";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { animateBounds } from "./animation";
 import { setupProductivity } from "./productivity";
 import { PRODUCTIVITY as C } from "../shared/channels";
 import {
@@ -38,7 +37,10 @@ let productivity: Awaited<ReturnType<typeof setupProductivity>> | undefined;
 let closingStorage = false;
 let storageClosed = false;
 let motionEnabled = true;
-let cancelAnimation: (() => void) | undefined;
+let collapseSequence = 0;
+let pendingCollapse:
+  | { token: number; timeout: ReturnType<typeof setTimeout> }
+  | undefined;
 let state: IslandState = { edge: "top", expanded: false };
 const devUrl = process.env.ELECTRON_RENDERER_URL;
 const page = join(__dirname, "../renderer/index.html");
@@ -66,25 +68,35 @@ function openCapture() {
   else capturePending = true;
 }
 function reposition() {
-  cancelAnimation?.();
-  cancelAnimation = undefined;
-  if (window && !window.isDestroyed())
-    window.setBounds(position(screen.getPrimaryDisplay().workArea, state));
+  clearTimeout(pendingCollapse?.timeout);
+  pendingCollapse = undefined;
+  if (!window || window.isDestroyed()) return;
+  const target = position(screen.getPrimaryDisplay().workArea, state);
+  window.setBounds(target);
+  if (state.edge === "bottom" && !state.expanded) {
+    const actual = window.getBounds();
+    // Windows can enforce a taller compact window at some display scales.
+    if (actual.height > target.height + 1)
+      window.setPosition(actual.x, target.y + target.height - actual.height);
+  }
 }
 function update(next: IslandState, focus = false) {
   const sameEdge = state.edge === next.edge;
   const changed = state.expanded !== next.expanded;
-  cancelAnimation?.();
-  cancelAnimation = undefined;
+  const openingDuringCollapse = sameEdge && next.expanded && !!pendingCollapse;
   state = next;
-  window?.setIgnoreMouseEvents(false);
-  window?.webContents.send(CHANNEL.state, state);
-  if (window && motionEnabled && sameEdge && changed) {
-    const target = position(screen.getPrimaryDisplay().workArea, state);
-    cancelAnimation = animateBounds(window.getBounds(), target, (bounds) => {
-      if (window && !window.isDestroyed()) window.setBounds(bounds);
-    });
-  } else reposition();
+  if (!sameEdge || changed) {
+    if (sameEdge && !next.expanded && motionEnabled && rendererReady) {
+      pendingCollapse = {
+        token: ++collapseSequence,
+        timeout: setTimeout(reposition, 500),
+      };
+    } else if (openingDuringCollapse) {
+      clearTimeout(pendingCollapse?.timeout);
+      pendingCollapse = undefined;
+    } else reposition();
+  }
+  window?.webContents.send(CHANNEL.state, state, pendingCollapse?.token);
   if (focus) {
     window?.show();
     window?.focus();
@@ -146,6 +158,14 @@ function makeTray() {
   refreshTray();
 }
 async function createWindow() {
+  if (app.isPackaged && /^\\\\(?:\?\\UNC\\|[^?.\\])/i.test(app.getAppPath())) {
+    dialog.showErrorBox(
+      "Island · Pasta de rede",
+      "Extraia o ZIP inteiro em uma pasta local do computador, como %LOCALAPPDATA%\\Island, e abra Island.exe nessa pasta.",
+    );
+    app.exit(1);
+    return;
+  }
   app.setAppUserModelId("com.island.desktop");
   window = new BrowserWindow({
     ...position(screen.getPrimaryDisplay().workArea, state),
@@ -322,6 +342,14 @@ async function createWindow() {
     if (trusted(event) && typeof value === "boolean")
       window?.setIgnoreMouseEvents(!value, { forward: true });
   });
+  ipcMain.on(CHANNEL.collapsed, (event, token: unknown) => {
+    if (
+      trusted(event) &&
+      typeof token === "number" &&
+      token === pendingCollapse?.token
+    )
+      reposition();
+  });
   ipcMain.on(CHANNEL.motion, (event, value: unknown) => {
     if (!trusted(event) || typeof value !== "boolean") return;
     motionEnabled = value;
@@ -372,7 +400,7 @@ app.on("before-quit", (event) => {
     }
     return;
   }
-  cancelAnimation?.();
+  clearTimeout(pendingCollapse?.timeout);
   quitting = true;
   tray?.destroy();
   search?.close();
@@ -388,6 +416,7 @@ app.on("before-quit", (event) => {
   ])
     ipcMain.removeHandler(channel);
   ipcMain.removeAllListeners(CHANNEL.pointer);
+  ipcMain.removeAllListeners(CHANNEL.collapsed);
   ipcMain.removeAllListeners(CHANNEL.motion);
   screen.removeListener("display-metrics-changed", reposition);
   screen.removeListener("display-added", reposition);
