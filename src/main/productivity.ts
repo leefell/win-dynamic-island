@@ -227,6 +227,7 @@ export async function setupProductivity(
       const task = data.tasks.find((item) => item.id === id);
       if (!task) throw new Error("Tarefa não existe");
       task.done = done;
+      if (done && data.timer.taskId === id) data.timer.taskId = null;
     });
   });
   handle(C.taskSave, async (value) => {
@@ -252,6 +253,7 @@ export async function setupProductivity(
     const id = z.string().uuid().parse(value);
     await change((data) => {
       data.tasks = data.tasks.filter((t) => t.id !== id);
+      if (data.timer.taskId === id) data.timer.taskId = null;
     });
   });
   handle(C.noteCreate, async () => {
@@ -278,7 +280,13 @@ export async function setupProductivity(
   handle(C.timer, async (value) => {
     const command = TimerCommandSchema.parse(value);
     await change((data) => {
-      data.timer = commandTimer(data.timer, command, data.settings, Date.now());
+      data.timer = commandTimer(
+        data.timer,
+        command,
+        data.settings,
+        Date.now(),
+        data.tasks,
+      );
     });
   });
   handle(C.settings, async (value) => {
